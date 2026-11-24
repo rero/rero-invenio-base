@@ -29,6 +29,7 @@ dependencies = [
     "invenio-pidstore>=1.2.1",
     "invenio-records-rest>=2.2.0",
     "invenio-rest>=1.2.4",
+    "sqlalchemy-celery-beat>=0.9.1",
 ]
 
 [dependency-groups]
