@@ -1,0 +1,342 @@
+# SPDX-FileCopyrightText: Fondation RERO+
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 7df96b18c230490a9a0a9e2307226338
+      name: Templates
+  templates:
+    - uuid: 57e7254fd87844e3a76464e816ce8bc0
+      template: 'RERO RabbitMQ'
+      name: 'RERO RabbitMQ'
+      description: 'Readable RabbitMQ dashboard for hosts with the official ''RabbitMQ cluster by Zabbix agent'' template (no items of its own; widgets use the official items by name). The official template dashboard is left untouched because a template re-import would overwrite changes. Created 2026-12-07.'
+      groups:
+        - name: Templates
+      dashboards:
+        - uuid: 3651b07b134b4373b89277075879d67b
+          name: 'RabbitMQ (RERO)'
+          pages:
+            - widgets:
+                - type: honeycomb
+                  name: 'Messages waiting (ready) and in progress (unacknowledged)'
+                  width: '24'
+                  height: '3'
+                  fields:
+                    - type: STRING
+                      name: bg_color
+                      value: 4A90D9
+                    - type: STRING
+                      name: items.0
+                      value: 'Messages ready for delivery'
+                    - type: STRING
+                      name: items.1
+                      value: 'Messages unacknowledged'
+                    - type: STRING
+                      name: primary_label
+                      value: '{ITEM.NAME}'
+                    - type: INTEGER
+                      name: secondary_label_decimal_places
+                      value: '0'
+                - type: svggraph
+                  name: 'Messages waiting and in progress'
+                  'y': '3'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: STRING
+                      name: ds.0.color
+                      value: 1F78B4
+                    - type: INTEGER
+                      name: ds.0.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.0.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Messages ready for delivery'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: STRING
+                      name: ds.1.color
+                      value: E31A1C
+                    - type: INTEGER
+                      name: ds.1.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.1.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.1.items.0
+                      value: 'Messages unacknowledged'
+                    - type: INTEGER
+                      name: ds.1.width
+                      value: '2'
+                    - type: STRING
+                      name: lefty_min
+                      value: '0'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '4'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: INTEGER
+                      name: show_problems
+                      value: '1'
+                - type: svggraph
+                  name: 'Consumers and connections'
+                  'y': '8'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: STRING
+                      name: ds.0.color
+                      value: 1F78B4
+                    - type: INTEGER
+                      name: ds.0.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.0.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Consumers total'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: STRING
+                      name: ds.1.color
+                      value: E31A1C
+                    - type: INTEGER
+                      name: ds.1.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.1.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.1.items.0
+                      value: 'Connections total'
+                    - type: INTEGER
+                      name: ds.1.width
+                      value: '2'
+                    - type: STRING
+                      name: ds.2.color
+                      value: 33A02C
+                    - type: INTEGER
+                      name: ds.2.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.2.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.2.items.0
+                      value: 'Channels total'
+                    - type: INTEGER
+                      name: ds.2.width
+                      value: '2'
+                    - type: STRING
+                      name: lefty_min
+                      value: '0'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '4'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: INTEGER
+                      name: show_problems
+                      value: '1'
+                - type: honeycomb
+                  name: 'Consumers (0 = nobody processes the queues)'
+                  x: '24'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: STRING
+                      name: bg_color
+                      value: 33A02C
+                    - type: STRING
+                      name: items.0
+                      value: 'Consumers total'
+                    - type: STRING
+                      name: primary_label
+                      value: '{ITEM.NAME}'
+                    - type: INTEGER
+                      name: secondary_label_decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: E31A1C
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 33A02C
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                - type: honeycomb
+                  name: 'Connections, channels, queues, exchanges'
+                  x: '36'
+                  width: '24'
+                  height: '3'
+                  fields:
+                    - type: STRING
+                      name: bg_color
+                      value: 4A90D9
+                    - type: STRING
+                      name: items.0
+                      value: 'Connections total'
+                    - type: STRING
+                      name: items.1
+                      value: 'Channels total'
+                    - type: STRING
+                      name: items.2
+                      value: 'Queues total'
+                    - type: STRING
+                      name: items.3
+                      value: 'Exchanges total'
+                    - type: STRING
+                      name: primary_label
+                      value: '{ITEM.NAME}'
+                    - type: INTEGER
+                      name: secondary_label_decimal_places
+                      value: '0'
+                - type: svggraph
+                  name: 'Throughput per second (published, delivered, acknowledged)'
+                  x: '36'
+                  'y': '3'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: STRING
+                      name: ds.0.color
+                      value: 1F78B4
+                    - type: INTEGER
+                      name: ds.0.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.0.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Messages published per second'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: STRING
+                      name: ds.1.color
+                      value: E31A1C
+                    - type: INTEGER
+                      name: ds.1.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.1.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.1.items.0
+                      value: 'Messages delivered per second'
+                    - type: INTEGER
+                      name: ds.1.width
+                      value: '2'
+                    - type: STRING
+                      name: ds.2.color
+                      value: 33A02C
+                    - type: INTEGER
+                      name: ds.2.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.2.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.2.items.0
+                      value: 'Messages acknowledged per second'
+                    - type: INTEGER
+                      name: ds.2.width
+                      value: '2'
+                    - type: STRING
+                      name: lefty_min
+                      value: '0'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '4'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: INTEGER
+                      name: show_problems
+                      value: '1'
+                - type: svggraph
+                  name: 'Published per second by exchange (celery, indexer, …)'
+                  x: '36'
+                  'y': '8'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: STRING
+                      name: ds.0.color
+                      value: 1F78B4
+                    - type: INTEGER
+                      name: ds.0.dataset_type
+                      value: '1'
+                    - type: INTEGER
+                      name: ds.0.fill
+                      value: '0'
+                    - type: STRING
+                      name: ds.0.items.0
+                      value: 'Exchange [/][*]*: Messages published per second'
+                    - type: INTEGER
+                      name: ds.0.width
+                      value: '2'
+                    - type: STRING
+                      name: lefty_min
+                      value: '0'
+                    - type: INTEGER
+                      name: legend_lines
+                      value: '6'
+                    - type: INTEGER
+                      name: legend_statistic
+                      value: '1'
+                    - type: INTEGER
+                      name: show_problems
+                      value: '1'
+                - type: honeycomb
+                  name: 'Cluster health check (1 = Ok)'
+                  x: '60'
+                  width: '12'
+                  height: '3'
+                  fields:
+                    - type: STRING
+                      name: bg_color
+                      value: 33A02C
+                    - type: STRING
+                      name: items.0
+                      value: 'Healthcheck: alarms in effect in the cluster'
+                    - type: STRING
+                      name: primary_label
+                      value: '{ITEM.NAME}'
+                    - type: INTEGER
+                      name: secondary_label_decimal_places
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.0.color
+                      value: E31A1C
+                    - type: STRING
+                      name: thresholds.0.threshold
+                      value: '0'
+                    - type: STRING
+                      name: thresholds.1.color
+                      value: 33A02C
+                    - type: STRING
+                      name: thresholds.1.threshold
+                      value: '1'
+                    - type: STRING
+                      name: thresholds.2.color
+                      value: E31A1C
+                    - type: STRING
+                      name: thresholds.2.threshold
+                      value: '2'

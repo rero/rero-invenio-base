@@ -5,19 +5,17 @@ zabbix_export:
   version: '8.0'
   template_groups:
   - uuid: a432997c8c964a0e8806c8a168e2a02d
-    name: hg_invenio
-  - uuid: 4435f8e7985f4947abae0e23f25dd9b9
-    name: HG_UNIDISTANCE
+    name: HG_INVENIO
   templates:
   - uuid: 6f16674cb87f4f71bd9c7272afa06114
     template: RERO Invenio Monitoring
     name: RERO Invenio Monitoring
     description: 'Monitoring of RERO Invenio instances (rero-ils, rero-mef, sonar) through the monitoring REST API of rero-invenio-base
       (/api/monitoring/...). Set {$ADDRESS} and {$ACCESS_TOKEN} on each host; the token belongs to a user with the monitoring
-      role. Override {$WEB_API} for instances without documents (rero-mef: /api/agents/mef/).'
+      role. Override {$WEB_API} for instances without documents (rero-mef: /api/agents/mef/). Link RERO Invenio
+      Operation Logs and RERO Invenio Statistics where the instance has these indices.'
     groups:
-    - name: hg_invenio
-    - name: HG_UNIDISTANCE
+    - name: HG_INVENIO
     items:
     - uuid: c75e9df0ccec45448e00460b24e9e01d
       name: active primary shards
@@ -550,6 +548,9 @@ zabbix_export:
         - macro: '{#INDEX}'
           value: ^\..*$
           operator: NOT_MATCHES_REGEX
+        - macro: '{#INDEX}'
+          value: ^(events-)?stats-.*$
+          operator: NOT_MATCHES_REGEX
       lifetime_type: DELETE_IMMEDIATELY
       item_prototypes:
       - uuid: c5bc6665c5ec4400ba8b1a996cdefe9e
@@ -656,113 +657,6 @@ zabbix_export:
           item:
             host: RERO Invenio Monitoring
             key: deleted_percent_[{#INDEX}]
-      master_item:
-        key: search_indices
-      lld_macro_paths:
-      - lld_macro: '{#INDEX}'
-        path: $.index
-    - uuid: e829bf499ddb4d66aa66c28124f58ca2
-      name: indices discovery oplg
-      type: DEPENDENT
-      key: indices_oplg
-      filter:
-        conditions:
-        - macro: '{#INDEX}'
-          value: ^operation_logs.*$
-      lifetime_type: DELETE_IMMEDIATELY
-      item_prototypes:
-      - uuid: 54ffc365896e49289d359b6d0017f844
-        name: '{#INDEX} count'
-        type: DEPENDENT
-        key: count__oplg_[{#INDEX}]
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].['docs.count']
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 494156576ae14035958435f97762343d
-        name: '{#INDEX} deleted'
-        type: DEPENDENT
-        key: deleted_oplg_[{#INDEX}]
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].['docs.deleted']
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 9c42ada50c0a45e9b07d772f89189572
-        name: '{#INDEX} new documents per hour'
-        type: DEPENDENT
-        key: new_docs_hour_oplg_[{#INDEX}]
-        value_type: FLOAT
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].['docs.count']
-        - type: TRIM
-          parameters:
-          - '["]'
-        - type: CHANGE_PER_SECOND
-        - type: MULTIPLIER
-          parameters:
-          - '3600'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 270548f4a72845d9a37787e002757c5f
-        name: '{#INDEX} size'
-        type: DEPENDENT
-        key: size_oplg_[{#INDEX}]
-        units: bytes
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].['store.size']
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      graph_prototypes:
-      - uuid: b1a3c4ede2b544a99e84e8e017a15676
-        name: '{#INDEX} search OPLG'
-        graph_items:
-        - color: 1A7C11
-          yaxisside: RIGHT
-          calc_fnc: ALL
-          item:
-            host: RERO Invenio Monitoring
-            key: size_oplg_[{#INDEX}]
-        - sortorder: '1'
-          color: '274482'
-          calc_fnc: ALL
-          item:
-            host: RERO Invenio Monitoring
-            key: count__oplg_[{#INDEX}]
-        - sortorder: '2'
-          color: F63100
-          calc_fnc: ALL
-          item:
-            host: RERO Invenio Monitoring
-            key: deleted_oplg_[{#INDEX}]
       master_item:
         key: search_indices
       lld_macro_paths:
@@ -3422,26 +3316,6 @@ zabbix_export:
           - type: INTEGER
             name: rows
             value: '15'
-      - name: Operation log graphs
-        widgets:
-        - type: graphprototype
-          width: '72'
-          height: '64'
-          fields:
-          - type: INTEGER
-            name: columns
-            value: '3'
-          - type: GRAPH_PROTOTYPE
-            name: graphid.0
-            value:
-              host: RERO Invenio Monitoring
-              name: '{#INDEX} search OPLG'
-          - type: STRING
-            name: reference
-            value: CAAAO
-          - type: INTEGER
-            name: rows
-            value: '15'
       - name: Search indices deleted
         widgets:
         - type: graphprototype
@@ -3462,209 +3336,6 @@ zabbix_export:
           - type: INTEGER
             name: rows
             value: '15'
-    - uuid: ccd3bc4016ae4edc9efcb1550b6bf724
-      name: Operation logs
-      pages:
-      - name: Operation logs
-        widgets:
-        - type: honeycomb
-          name: Operation log documents per year
-          width: '72'
-          height: '5'
-          fields:
-          - type: STRING
-            name: bg_color
-            value: 4A90D9
-          - type: STRING
-            name: items.0
-            value: operation_logs-* count
-          - type: STRING
-            name: primary_label
-            value: '{{ITEM.NAME}.regsub("operation_logs-([0-9]+)","\1")}'
-          - type: INTEGER
-            name: secondary_label_decimal_places
-            value: '0'
-        - type: honeycomb
-          name: Operation log index size per year
-          y: '5'
-          width: '72'
-          height: '5'
-          fields:
-          - type: STRING
-            name: bg_color
-            value: 6A3D9A
-          - type: STRING
-            name: items.0
-            value: operation_logs-* size
-          - type: STRING
-            name: primary_label
-            value: '{{ITEM.NAME}.regsub("operation_logs-([0-9]+)","\1")}'
-          - type: INTEGER
-            name: secondary_label_decimal_places
-            value: '0'
-        - type: svggraph
-          name: 'Operation log: new documents per hour per year (total of all years on right axis)'
-          y: '10'
-          width: '36'
-          height: '6'
-          fields:
-          - type: INTEGER
-            name: ds.0.aggregate_function
-            value: '5'
-          - type: INTEGER
-            name: ds.0.aggregate_grouping
-            value: '0'
-          - type: STRING
-            name: ds.0.aggregate_interval
-            value: 1h
-          - type: INTEGER
-            name: ds.0.axisy
-            value: '0'
-          - type: STRING
-            name: ds.0.color
-            value: 1F78B4
-          - type: INTEGER
-            name: ds.0.dataset_type
-            value: '1'
-          - type: INTEGER
-            name: ds.0.fill
-            value: '0'
-          - type: STRING
-            name: ds.0.items.0
-            value: operation_logs-* new documents per hour
-          - type: INTEGER
-            name: ds.0.width
-            value: '2'
-          - type: INTEGER
-            name: ds.1.aggregate_function
-            value: '5'
-          - type: INTEGER
-            name: ds.1.aggregate_grouping
-            value: '1'
-          - type: STRING
-            name: ds.1.aggregate_interval
-            value: 1h
-          - type: INTEGER
-            name: ds.1.axisy
-            value: '1'
-          - type: STRING
-            name: ds.1.color
-            value: '000000'
-          - type: INTEGER
-            name: ds.1.dataset_type
-            value: '1'
-          - type: STRING
-            name: ds.1.data_set_label
-            value: total (right axis)
-          - type: INTEGER
-            name: ds.1.fill
-            value: '0'
-          - type: STRING
-            name: ds.1.items.0
-            value: operation_logs-* new documents per hour
-          - type: INTEGER
-            name: ds.1.width
-            value: '3'
-          - type: STRING
-            name: lefty_min
-            value: '0'
-          - type: INTEGER
-            name: legend_columns
-            value: '3'
-          - type: INTEGER
-            name: legend_lines
-            value: '5'
-          - type: INTEGER
-            name: legend_statistic
-            value: '0'
-          - type: INTEGER
-            name: righty
-            value: '1'
-          - type: STRING
-            name: righty_min
-            value: '0'
-        - type: svggraph
-          name: Operation log index size per year (total on right axis)
-          x: '36'
-          y: '10'
-          width: '36'
-          height: '6'
-          fields:
-          - type: INTEGER
-            name: ds.0.aggregate_function
-            value: '5'
-          - type: INTEGER
-            name: ds.0.aggregate_grouping
-            value: '0'
-          - type: STRING
-            name: ds.0.aggregate_interval
-            value: 1h
-          - type: INTEGER
-            name: ds.0.axisy
-            value: '0'
-          - type: STRING
-            name: ds.0.color
-            value: 1F78B4
-          - type: INTEGER
-            name: ds.0.dataset_type
-            value: '1'
-          - type: INTEGER
-            name: ds.0.fill
-            value: '0'
-          - type: STRING
-            name: ds.0.items.0
-            value: operation_logs-* size
-          - type: INTEGER
-            name: ds.0.width
-            value: '2'
-          - type: INTEGER
-            name: ds.1.aggregate_function
-            value: '5'
-          - type: INTEGER
-            name: ds.1.aggregate_grouping
-            value: '1'
-          - type: STRING
-            name: ds.1.aggregate_interval
-            value: 1h
-          - type: INTEGER
-            name: ds.1.axisy
-            value: '1'
-          - type: STRING
-            name: ds.1.color
-            value: '000000'
-          - type: INTEGER
-            name: ds.1.dataset_type
-            value: '1'
-          - type: STRING
-            name: ds.1.data_set_label
-            value: total (right axis)
-          - type: INTEGER
-            name: ds.1.fill
-            value: '0'
-          - type: STRING
-            name: ds.1.items.0
-            value: operation_logs-* size
-          - type: INTEGER
-            name: ds.1.width
-            value: '3'
-          - type: STRING
-            name: lefty_min
-            value: '0'
-          - type: INTEGER
-            name: legend_columns
-            value: '3'
-          - type: INTEGER
-            name: legend_lines
-            value: '5'
-          - type: INTEGER
-            name: legend_statistic
-            value: '0'
-          - type: INTEGER
-            name: righty
-            value: '1'
-          - type: STRING
-            name: righty_min
-            value: '0'
     valuemaps:
     - uuid: 6ebe043695714038a1c04c3676099573
       name: Search cluster state
