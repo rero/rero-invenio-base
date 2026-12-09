@@ -1,0 +1,280 @@
+# SPDX-FileCopyrightText: Fondation RERO+
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+zabbix_export:
+  version: '8.0'
+  template_groups:
+  - uuid: a432997c8c964a0e8806c8a168e2a02d
+    name: HG_INVENIO
+  templates:
+  - uuid: 072be1f329274bd09ca607c615db224f
+    template: RERO Invenio Statistics
+    name: RERO Invenio Statistics
+    description: Statistics indices of invenio-stats (events-stats-*, stats-*) of a RERO Invenio instance, through the monitoring
+      REST API of rero-invenio-base. Link it beside RERO Invenio Monitoring; {$ADDRESS} and {$ACCESS_TOKEN} as there.
+    groups:
+    - name: HG_INVENIO
+    items:
+    - uuid: 025b60891fa64a52bc34d9b6c35d29f4
+      name: SEARCH INDICES STATS
+      type: HTTP_AGENT
+      key: search_indices_stats
+      history: 1h
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.body.data.*
+      - type: JSONPATH
+        parameters:
+        - $[?(@.index =~ '^(events-)?stats-')]
+      timeout: 3s
+      url: '{$ADDRESS}{$SEARCH_INDICES}'
+      headers:
+      - name: Authorization
+        value: Bearer {$ACCESS_TOKEN}
+      output_format: JSON
+      tags:
+      - tag: Monitoring
+        value: search
+    discovery_rules:
+    - uuid: dd03e533d7e3493dad77b9089ff228d1
+      name: indices discovery stats
+      type: DEPENDENT
+      key: indices_stats
+      lifetime_type: DELETE_IMMEDIATELY
+      item_prototypes:
+      - uuid: 21689a295e574f2db19a8545aa60d20a
+        name: '{#INDEX} count'
+        type: DEPENDENT
+        key: count_stats_[{#INDEX}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].['docs.count']
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: search_indices_stats
+        tags:
+        - tag: Monitoring
+          value: search
+      - uuid: a85d3074fb2644dd9367c31d5b15b767
+        name: '{#INDEX} deleted'
+        type: DEPENDENT
+        key: deleted_stats_[{#INDEX}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].['docs.deleted']
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: search_indices_stats
+        tags:
+        - tag: Monitoring
+          value: search
+      - uuid: 3f2555db09d44f5cbdbd1b6192422c11
+        name: '{#INDEX} size'
+        type: DEPENDENT
+        key: size_stats_[{#INDEX}]
+        units: bytes
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].['store.size']
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: search_indices_stats
+        tags:
+        - tag: Monitoring
+          value: search
+      master_item:
+        key: search_indices_stats
+      lld_macro_paths:
+      - lld_macro: '{#INDEX}'
+        path: $.index
+    tags:
+    - tag: target
+      value: invenio
+    macros:
+    - macro: '{$ACCESS_TOKEN}'
+      description: Token of a user with the monitoring role.
+    - macro: '{$SEARCH_INDICES}'
+      value: /api/monitoring/search_indices
+      description: Search indices url path
+    dashboards:
+    - uuid: b2fc7a327ef942b68d600b0c5528b712
+      name: Statistics
+      pages:
+      - name: Statistics indices
+        widgets:
+        - type: honeycomb
+          name: Record-view / file-download events per year
+          width: '72'
+          height: '4'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: events-stats-* count
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^(\S+) ","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: honeycomb
+          name: Aggregated statistics per month (documents)
+          y: '4'
+          width: '72'
+          height: '8'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: stats-* count
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^(\S+) ","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: svggraph
+          name: Statistics events per year (total on right axis)
+          y: '12'
+          width: '36'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '0'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: events-stats-* count
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: total (right axis)
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: events-stats-* count
+          - type: INTEGER
+            name: ds.1.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '3'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+        - type: svggraph
+          name: Aggregated statistics, all months
+          x: '36'
+          y: '12'
+          width: '36'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: total
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: stats-* count
+          - type: INTEGER
+            name: ds.0.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '3'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'

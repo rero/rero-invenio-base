@@ -1,0 +1,380 @@
+# SPDX-FileCopyrightText: Fondation RERO+
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+zabbix_export:
+  version: '8.0'
+  template_groups:
+  - uuid: a432997c8c964a0e8806c8a168e2a02d
+    name: HG_INVENIO
+  templates:
+  - uuid: 964e0250f37a486fa2a6a94ee3316f5f
+    template: RERO Invenio Operation Logs
+    name: RERO Invenio Operation Logs
+    description: Operation log indices (operation_logs-*) of a RERO Invenio instance, through the monitoring REST API of rero-invenio-base.
+      Link it beside RERO Invenio Monitoring; {$ADDRESS} and {$ACCESS_TOKEN} as there.
+    groups:
+    - name: HG_INVENIO
+    items:
+    - uuid: 79b374e7b2904da4a7750fbd27f1c7c8
+      name: SEARCH INDICES OPLG
+      type: HTTP_AGENT
+      key: search_indices_oplg
+      history: 1h
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.body.data.*
+      - type: JSONPATH
+        parameters:
+        - $[?(@.index =~ '^operation_logs')]
+      timeout: 3s
+      url: '{$ADDRESS}{$SEARCH_INDICES}'
+      headers:
+      - name: Authorization
+        value: Bearer {$ACCESS_TOKEN}
+      output_format: JSON
+      tags:
+      - tag: Monitoring
+        value: search
+    discovery_rules:
+    - uuid: e829bf499ddb4d66aa66c28124f58ca2
+      name: indices discovery oplg
+      type: DEPENDENT
+      key: indices_oplg
+      filter:
+        conditions:
+        - macro: '{#INDEX}'
+          value: ^operation_logs.*$
+      lifetime_type: DELETE_IMMEDIATELY
+      item_prototypes:
+      - uuid: 54ffc365896e49289d359b6d0017f844
+        name: '{#INDEX} count'
+        type: DEPENDENT
+        key: count__oplg_[{#INDEX}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].['docs.count']
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: search_indices_oplg
+        tags:
+        - tag: Monitoring
+          value: search
+      - uuid: 494156576ae14035958435f97762343d
+        name: '{#INDEX} deleted'
+        type: DEPENDENT
+        key: deleted_oplg_[{#INDEX}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].['docs.deleted']
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: search_indices_oplg
+        tags:
+        - tag: Monitoring
+          value: search
+      - uuid: 9c42ada50c0a45e9b07d772f89189572
+        name: '{#INDEX} new documents per hour'
+        type: DEPENDENT
+        key: new_docs_hour_oplg_[{#INDEX}]
+        value_type: FLOAT
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].['docs.count']
+        - type: TRIM
+          parameters:
+          - '["]'
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
+          parameters:
+          - '3600'
+        master_item:
+          key: search_indices_oplg
+        tags:
+        - tag: Monitoring
+          value: search
+      - uuid: 270548f4a72845d9a37787e002757c5f
+        name: '{#INDEX} size'
+        type: DEPENDENT
+        key: size_oplg_[{#INDEX}]
+        units: bytes
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].['store.size']
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: search_indices_oplg
+        tags:
+        - tag: Monitoring
+          value: search
+      graph_prototypes:
+      - uuid: b1a3c4ede2b544a99e84e8e017a15676
+        name: '{#INDEX} search OPLG'
+        graph_items:
+        - color: 1A7C11
+          yaxisside: RIGHT
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio Operation Logs
+            key: size_oplg_[{#INDEX}]
+        - sortorder: '1'
+          color: '274482'
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio Operation Logs
+            key: count__oplg_[{#INDEX}]
+        - sortorder: '2'
+          color: F63100
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio Operation Logs
+            key: deleted_oplg_[{#INDEX}]
+      master_item:
+        key: search_indices_oplg
+      lld_macro_paths:
+      - lld_macro: '{#INDEX}'
+        path: $.index
+    tags:
+    - tag: target
+      value: invenio
+    macros:
+    - macro: '{$ACCESS_TOKEN}'
+      description: Token of a user with the monitoring role.
+    - macro: '{$SEARCH_INDICES}'
+      value: /api/monitoring/search_indices
+      description: Search indices url path
+    dashboards:
+    - uuid: ccd3bc4016ae4edc9efcb1550b6bf724
+      name: Operation logs
+      pages:
+      - name: Operation logs
+        widgets:
+        - type: honeycomb
+          name: Operation log documents per year
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: operation_logs-* count
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("operation_logs-([0-9]+)","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: honeycomb
+          name: Operation log index size per year
+          y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 6A3D9A
+          - type: STRING
+            name: items.0
+            value: operation_logs-* size
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("operation_logs-([0-9]+)","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: svggraph
+          name: 'Operation log: new documents per hour per year (total of all years on right axis)'
+          y: '10'
+          width: '36'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '0'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: operation_logs-* new documents per hour
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: total (right axis)
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: operation_logs-* new documents per hour
+          - type: INTEGER
+            name: ds.1.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '3'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+        - type: svggraph
+          name: Operation log index size per year (total on right axis)
+          x: '36'
+          y: '10'
+          width: '36'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '0'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: operation_logs-* size
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: total (right axis)
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: operation_logs-* size
+          - type: INTEGER
+            name: ds.1.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '3'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+      - name: Operation log graphs
+        widgets:
+        - type: graphprototype
+          width: '72'
+          height: '64'
+          fields:
+          - type: INTEGER
+            name: columns
+            value: '3'
+          - type: GRAPH_PROTOTYPE
+            name: graphid.0
+            value:
+              host: RERO Invenio Operation Logs
+              name: '{#INDEX} search OPLG'
+          - type: STRING
+            name: reference
+            value: CAAAO
+          - type: INTEGER
+            name: rows
+            value: '15'
