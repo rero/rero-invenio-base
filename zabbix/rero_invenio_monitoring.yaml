@@ -491,6 +491,48 @@ zabbix_export:
       tags:
       - tag: Monitoring
         value: timestamps
+    - uuid: 283d68e119434cd9b6a8804935b740e2
+      name: search indices not green
+      type: CALCULATED
+      key: search_indices_not_green
+      params: count(jsonpath(//search_indices,#1,"$.[?(@.health != 'green' && @.index =~ '^[^.]')].index"))
+      tags:
+      - tag: Monitoring
+        value: search
+      triggers:
+      - uuid: 5ee6c668aeab42c0a573856684e56c09
+        expression: min(/RERO Invenio Monitoring/search_indices_not_green,10m)>0
+        name: search indices not green for 10m
+        priority: WARNING
+        description: 'An index is yellow or red: shards are missing (see {$SEARCH_INDICES}).'
+    - uuid: fb5decf42de14c05ab36ab17c4d304b5
+      name: search indices not open
+      type: CALCULATED
+      key: search_indices_not_open
+      params: count(jsonpath(//search_indices,#1,"$.[?(@.status != 'open' && @.index =~ '^[^.]')].index"))
+      tags:
+      - tag: Monitoring
+        value: search
+      triggers:
+      - uuid: 389ff5b0942044dc974f95f6ea3dc3df
+        expression: min(/RERO Invenio Monitoring/search_indices_not_open,30m)>0
+        name: search indices not open for 30m
+        priority: WARNING
+        description: 'An index is closed: its records cannot be searched.'
+    - uuid: c0e6737741ab455295f1b0c3925908cb
+      name: search indices without replica
+      type: CALCULATED
+      key: search_indices_without_replica
+      params: count(jsonpath(//search_indices,#1,"$.[?(@.rep == '0' && @.index =~ '^[^.]')].index"))
+      tags:
+      - tag: Monitoring
+        value: search
+      triggers:
+      - uuid: a777eb5be2344beb8585e2f414a77a20
+        expression: min(/RERO Invenio Monitoring/search_indices_without_replica,30m)>0
+        name: search indices without replica for 30m
+        priority: WARNING
+        description: 'An index has no replica: a node failure loses its data.'
     discovery_rules:
     - uuid: 8e7c9b25ae1c4dd7baeb8ac3d2cf4252
       name: indices discovery
@@ -545,74 +587,6 @@ zabbix_export:
         - type: JSONPATH
           parameters:
           - $.[?(@.index=='{#INDEX}')].['docs.deleted']
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 0ae98bf39252489286dc81caaf433de2
-        name: '{#INDEX} health'
-        type: DEPENDENT
-        key: health_[{#INDEX}]
-        value_type: CHAR
-        valuemap:
-          name: Search cluster state
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].health
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: e1a32841e834458a895e6e271ce51cd5
-        name: '{#INDEX} pri'
-        type: DEPENDENT
-        key: pri_[{#INDEX}]
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].pri
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 10c16ae823334689b49cc0fa826da950
-        name: '{#INDEX} rep'
-        type: DEPENDENT
-        key: rep_[{#INDEX}]
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].rep
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 326cfcb4847149b18ce9b57aa023ce32
-        name: '{#INDEX} status'
-        type: DEPENDENT
-        key: status_[{#INDEX}]
-        value_type: CHAR
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].status
         - type: TRIM
           parameters:
           - '["]'
@@ -729,52 +703,22 @@ zabbix_export:
         tags:
         - tag: Monitoring
           value: search
-      - uuid: ee4c9f107be34e2799768b3ebf8af125
-        name: '{#INDEX} health'
+      - uuid: 9c42ada50c0a45e9b07d772f89189572
+        name: '{#INDEX} new documents per hour'
         type: DEPENDENT
-        key: health_oplg_[{#INDEX}]
-        value_type: CHAR
-        valuemap:
-          name: Search cluster state
+        key: new_docs_hour_oplg_[{#INDEX}]
+        value_type: FLOAT
         preprocessing:
         - type: JSONPATH
           parameters:
-          - $.[?(@.index=='{#INDEX}')].health
+          - $.[?(@.index=='{#INDEX}')].['docs.count']
         - type: TRIM
           parameters:
           - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: da5fd040c0da41ffb5cf43603c80e879
-        name: '{#INDEX} pri'
-        type: DEPENDENT
-        key: pri_oplg_[{#INDEX}]
-        preprocessing:
-        - type: JSONPATH
+        - type: CHANGE_PER_SECOND
+        - type: MULTIPLIER
           parameters:
-          - $.[?(@.index=='{#INDEX}')].pri
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 828a735685e94c09ba30010e89393b6f
-        name: '{#INDEX} rep'
-        type: DEPENDENT
-        key: rep_oplg_[{#INDEX}]
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].rep
-        - type: TRIM
-          parameters:
-          - '["]'
+          - '3600'
         master_item:
           key: search_indices
         tags:
@@ -789,23 +733,6 @@ zabbix_export:
         - type: JSONPATH
           parameters:
           - $.[?(@.index=='{#INDEX}')].['store.size']
-        - type: TRIM
-          parameters:
-          - '["]'
-        master_item:
-          key: search_indices
-        tags:
-        - tag: Monitoring
-          value: search
-      - uuid: 45c0f4a8fb9343d48f278331aed44cd7
-        name: '{#INDEX} status'
-        type: DEPENDENT
-        key: status_oplg_[{#INDEX}]
-        value_type: CHAR
-        preprocessing:
-        - type: JSONPATH
-          parameters:
-          - $.[?(@.index=='{#INDEX}')].status
         - type: TRIM
           parameters:
           - '["]'
@@ -888,7 +815,7 @@ zabbix_export:
           value: db-search
         trigger_prototypes:
         - uuid: ce0cce3d1962458cb607498d1d8a50f2
-          expression: min(/RERO Invenio Monitoring/db_search_[{#INDEX}],15m)>0
+          expression: min(/RERO Invenio Monitoring/db_search_[{#INDEX}],15m)>0 or max(/RERO Invenio Monitoring/db_search_[{#INDEX}],15m)<0
           name: '{#INDEX} db search difference'
           priority: WARNING
           description: There is a difference between DB and search in {#INDEX}!
@@ -1095,6 +1022,7 @@ zabbix_export:
         name: '{#CACHE} memory peak'
         type: DEPENDENT
         key: memory_peak_[{#CACHE}]
+        units: B
         preprocessing:
         - type: JSONPATH
           parameters:
@@ -1108,6 +1036,7 @@ zabbix_export:
         name: '{#CACHE} memory rss'
         type: DEPENDENT
         key: memory_rss_[{#CACHE}]
+        units: B
         preprocessing:
         - type: JSONPATH
           parameters:
@@ -1121,6 +1050,7 @@ zabbix_export:
         name: '{#CACHE} memory total'
         type: DEPENDENT
         key: memory_total_[{#CACHE}]
+        units: B
         preprocessing:
         - type: JSONPATH
           parameters:
@@ -1134,7 +1064,7 @@ zabbix_export:
         name: '{#CACHE} memory'
         type: DEPENDENT
         key: memory_[{#CACHE}]
-        units: '%'
+        units: B
         preprocessing:
         - type: JSONPATH
           parameters:
@@ -1195,6 +1125,111 @@ zabbix_export:
           parameters:
           - $.{#CACHE}.total_writes_processed
         - type: CHANGE_PER_SECOND
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: 5469761e81324c7eb5bf627e0325750b
+        name: '{#CACHE} clients connected'
+        type: DEPENDENT
+        key: clients_connected_[{#CACHE}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.{#CACHE}.connected_clients
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: a635d43882784f64bb8b2354b8f31c3c
+        name: '{#CACHE} clients blocked'
+        type: DEPENDENT
+        key: clients_blocked_[{#CACHE}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.{#CACHE}.blocked_clients
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: d53c5175d16b4b118615c542e8afdf69
+        name: '{#CACHE} evicted keys'
+        type: DEPENDENT
+        key: evicted_keys_[{#CACHE}]
+        units: /s
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.{#CACHE}.evicted_keys
+        - type: CHANGE_PER_SECOND
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: 7388cd9e75164483b71ee6f18ea15ad5
+        name: '{#CACHE} memory max'
+        type: DEPENDENT
+        key: memory_max_[{#CACHE}]
+        units: B
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.{#CACHE}.maxmemory
+        - &id001
+          type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1h
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: 535fcc8ca2744e568d89c8730243346a
+        name: '{#CACHE} last RDB save'
+        type: DEPENDENT
+        key: rdb_status_[{#CACHE}]
+        value_type: CHAR
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.{#CACHE}.rdb_last_bgsave_status
+        - *id001
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: 90a88fd5d77b480bbcc5984e391ce712
+        name: '{#CACHE} uptime'
+        type: DEPENDENT
+        key: uptime_[{#CACHE}]
+        units: uptime
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.{#CACHE}.uptime_in_seconds
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: 4ac3e2d4ab60423a810256069c62be8c
+        name: '{#CACHE} version'
+        type: DEPENDENT
+        key: version_[{#CACHE}]
+        value_type: CHAR
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.{#CACHE}.redis_version
+        - type: DISCARD_UNCHANGED_HEARTBEAT
+          parameters:
+          - 1d
         master_item:
           key: redis
         tags:
@@ -1307,6 +1342,27 @@ zabbix_export:
           item:
             host: RERO Invenio Monitoring
             key: net_output_[{#CACHE}]
+      trigger_prototypes:
+      - uuid: fc5daa098d114380ad69130a3da85321
+        expression: max(/RERO Invenio Monitoring/connections_rejected_[{#CACHE}],5m)>0
+        name: '{#CACHE}: Redis rejects connections'
+        priority: WARNING
+        description: maxclients is reached.
+      - uuid: f3d39229878146e5a48ac7f0b30510a1
+        expression: last(/RERO Invenio Monitoring/rdb_status_[{#CACHE}])<>"ok"
+        name: '{#CACHE}: last Redis RDB save failed'
+        priority: AVERAGE
+      - uuid: 0c7c9065f2454d4aabe2b71a995bfb97
+        expression: last(/RERO Invenio Monitoring/memory_max_[{#CACHE}])>0 and last(/RERO Invenio Monitoring/memory_[{#CACHE}])>last(/RERO
+          Invenio Monitoring/memory_max_[{#CACHE}])*{$REDIS.MEM.PUSED.MAX.WARN}/100
+        name: '{#CACHE}: Redis memory used > {$REDIS.MEM.PUSED.MAX.WARN}% of maxmemory'
+        priority: WARNING
+        description: Redis starts evicting keys or refusing writes when maxmemory is reached.
+      - uuid: 74b7733f5fff42278dd8960a4664f2b4
+        expression: last(/RERO Invenio Monitoring/memory_max_[{#CACHE}])=0 and last(/RERO Invenio Monitoring/memory_[{#CACHE}])>last(/RERO
+          Invenio Monitoring/memory_total_[{#CACHE}])*{$REDIS.MEM.SYS.PUSED.MAX.WARN}/100
+        name: '{#CACHE}: Redis memory used > {$REDIS.MEM.SYS.PUSED.MAX.WARN}% of system memory (no maxmemory set)'
+        priority: WARNING
       master_item:
         key: redis
       lld_macro_paths:
@@ -1316,6 +1372,48 @@ zabbix_export:
       - type: JSONPATH
         parameters:
         - $.*
+    - uuid: 96d3dd496f6944818cdfe8f2612614d2
+      name: redis database discovery
+      type: DEPENDENT
+      key: redis_databases
+      lifetime_type: DELETE_IMMEDIATELY
+      item_prototypes:
+      - uuid: 6fda3e20e954440b8b1e227a6550fbaa
+        name: '{#CACHE} {#DB} keys'
+        type: DEPENDENT
+        key: redis_db_keys[{#CACHE},{#DB}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $['{#CACHE}']['{#DB}'].keys
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      - uuid: 8a841ed347e441249151f42af5d46b48
+        name: '{#CACHE} {#DB} expiring keys'
+        type: DEPENDENT
+        key: redis_db_expires[{#CACHE},{#DB}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $['{#CACHE}']['{#DB}'].expires
+        master_item:
+          key: redis
+        tags:
+        - tag: Monitoring
+          value: redis
+      master_item:
+        key: redis
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - "var data = JSON.parse(value), out = [];\nfor (var cache in data) { for (var field in data[cache]) {\n  if (/^db[0-9]+$/.test(field))\
+          \ out.push({'{#CACHE}': cache, '{#DB}': field});\n} }\nreturn JSON.stringify(out);\n"
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1h
     - uuid: 68365d1f30fe483682d95e955f9ead64
       name: snapshot repository discovery
       type: DEPENDENT
@@ -1561,6 +1659,18 @@ zabbix_export:
     - macro: '{$REDIS}'
       value: /api/monitoring/redis
       description: REDIS info
+    - macro: '{$REDIS.MEM.PUSED.MAX.WARN}'
+      value: '90'
+      description: Redis memory used, % of maxmemory
+    - macro: '{$REDIS.MEM.SYS.PUSED.MAX.WARN}'
+      value: '25'
+      description: Redis memory used, % of system memory, when no maxmemory is set
+    - macro: '{$WEB.API.SLOW}'
+      value: '3'
+      description: Average response time of the API scenario over 15 min, in seconds
+    - macro: '{$WEB.UI.SLOW}'
+      value: '1'
+      description: Average response time of the UI scenario over 15 min, in seconds
     - macro: '{$SEARCH_DB_COUNTS}'
       value: /api/monitoring/search_db_counts
       description: Search and DB counts url path
@@ -1611,23 +1721,1670 @@ zabbix_export:
       name: Invenio
       auto_start: 'YES'
       pages:
+      - name: Overview
+        widgets:
+        - type: item
+          name: Search status
+          width: '12'
+          height: '3'
+          fields:
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: desc_size
+            value: '12'
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: RERO Invenio Monitoring
+              key: search_status
+          - type: INTEGER
+            name: show.0
+            value: '1'
+          - type: INTEGER
+            name: show.1
+            value: '2'
+          - type: STRING
+            name: thresholds.0.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: FFC107
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '1'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '35'
+        - type: svggraph
+          name: Web response time (API search, UI ping)
+          y: '3'
+          width: '24'
+          height: '5'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '1'
+          - type: STRING
+            name: ds.0.items.0
+            value: Response time for step "api" of scenario "API".
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '1'
+          - type: STRING
+            name: ds.1.items.0
+            value: Response time for step "ping" of scenario "UI".
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: DB connections used
+          y: '8'
+          width: '24'
+          height: '4'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: 6A3D9A
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '1'
+          - type: STRING
+            name: ds.0.items.0
+            value: db connections used
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: item
+          name: DB connections used
+          x: '12'
+          width: '12'
+          height: '3'
+          fields:
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: desc_size
+            value: '12'
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: RERO Invenio Monitoring
+              key: db_connections_used
+          - type: INTEGER
+            name: show.0
+            value: '1'
+          - type: INTEGER
+            name: show.1
+            value: '2'
+          - type: STRING
+            name: thresholds.0.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: FFC107
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '200'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '235'
+          - type: INTEGER
+            name: value_size
+            value: '35'
+        - type: item
+          name: DB connections max
+          x: '24'
+          width: '12'
+          height: '3'
+          fields:
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: desc_size
+            value: '12'
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: RERO Invenio Monitoring
+              key: db_connections_max
+          - type: INTEGER
+            name: show.0
+            value: '1'
+          - type: INTEGER
+            name: show.1
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '35'
+        - type: svggraph
+          name: Queue messages
+          x: '24'
+          y: '3'
+          width: '24'
+          height: '5'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '1'
+          - type: STRING
+            name: ds.0.items.0
+            value: queue * messages
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Task max waiting in queue
+          x: '24'
+          y: '8'
+          width: '24'
+          height: '4'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: FF7F00
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '1'
+          - type: STRING
+            name: ds.0.items.0
+            value: task max waiting in queue
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: item
+          name: Task max waiting in queue
+          x: '36'
+          width: '12'
+          height: '3'
+          fields:
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: desc_size
+            value: '12'
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: RERO Invenio Monitoring
+              key: task_max_waiting_in_queue
+          - type: INTEGER
+            name: show.0
+            value: '1'
+          - type: INTEGER
+            name: show.1
+            value: '2'
+          - type: STRING
+            name: thresholds.0.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: FFC107
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '60000'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '600000'
+          - type: INTEGER
+            name: value_size
+            value: '35'
+        - type: honeycomb
+          name: DB ↔ Search differences per record type (green = equal)
+          x: '48'
+          width: '24'
+          height: '8'
+          fields:
+          - type: STRING
+            name: items.0
+            value: '* DB-search'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("(.*) DB-search","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+          - type: STRING
+            name: thresholds.0.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '-999999999'
+          - type: STRING
+            name: thresholds.1.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '1'
+      - name: Web
+        widgets:
+        - type: honeycomb
+          name: 'Web checks: failed step (0 = OK)'
+          width: '24'
+          height: '3'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 33A02C
+          - type: STRING
+            name: items.0
+            value: Failed step of scenario "API".
+          - type: STRING
+            name: items.1
+            value: Failed step of scenario "UI".
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("scenario \"(.*)\"","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+          - type: STRING
+            name: thresholds.0.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '1'
+        - type: svggraph
+          name: Response time (API search, UI ping)
+          y: '3'
+          width: '36'
+          height: '5'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: API
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: Response time for step "api" of scenario "API".
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: UI
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: Response time for step "ping" of scenario "UI".
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: 'Web containers: CPU %'
+          y: '8'
+          width: '36'
+          height: '5'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'Container /*-web-*: CPU percent usage'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: 'Container /*-frontend-*: CPU percent usage'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: 'Container /mef-*-rest-*: CPU percent usage'
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: STRING
+            name: ds.3.color
+            value: FF7F00
+          - type: INTEGER
+            name: ds.3.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.3.fill
+            value: '0'
+          - type: STRING
+            name: ds.3.items.0
+            value: 'Container /mef-*-ui-*: CPU percent usage'
+          - type: INTEGER
+            name: ds.3.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: honeycomb
+          name: HTTP response code
+          x: '24'
+          width: '24'
+          height: '3'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 33A02C
+          - type: STRING
+            name: items.0
+            value: Response code for step "api" of scenario "API".
+          - type: STRING
+            name: items.1
+            value: Response code for step "ping" of scenario "UI".
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("scenario \"(.*)\"","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+          - type: STRING
+            name: thresholds.0.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '200'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '201'
+        - type: svggraph
+          name: Download speed (API, UI)
+          x: '36'
+          y: '3'
+          width: '36'
+          height: '5'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: API
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: Download speed for step "api" of scenario "API".
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: UI
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: Download speed for step "ping" of scenario "UI".
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: 'Web containers: memory used by processes (without file cache)'
+          x: '36'
+          y: '8'
+          width: '36'
+          height: '5'
+          fields:
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'Container /*-web-*: Memory usage active'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: 'Container /*-frontend-*: Memory usage active'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: 'Container /mef-*-rest-*: Memory usage active'
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: STRING
+            name: ds.3.color
+            value: FF7F00
+          - type: INTEGER
+            name: ds.3.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.3.fill
+            value: '0'
+          - type: STRING
+            name: ds.3.items.0
+            value: 'Container /mef-*-ui-*: Memory usage active'
+          - type: INTEGER
+            name: ds.3.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: honeycomb
+          name: Web containers running
+          x: '48'
+          width: '24'
+          height: '3'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 33A02C
+          - type: STRING
+            name: items.0
+            value: 'Container /*-web-*: Running'
+          - type: STRING
+            name: items.1
+            value: 'Container /*-frontend-*: Running'
+          - type: STRING
+            name: items.2
+            value: 'Container /mef-*-rest-*: Running'
+          - type: STRING
+            name: items.3
+            value: 'Container /mef-*-ui-*: Running'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("Container /[a-z]+-[a-z]+-([^:]*):.*","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+          - type: STRING
+            name: thresholds.0.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '1'
       - name: DB
         widgets:
-        - type: graph
-          name: DB Connections
+        - type: svggraph
+          name: DB connections (used, reserved, free)
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: used
+          - type: INTEGER
+            name: ds.0.fill
+            value: '3'
+          - type: STRING
+            name: ds.0.items.0
+            value: db connections used
+          - type: INTEGER
+            name: ds.0.stacked
+            value: '1'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: reserved
+          - type: INTEGER
+            name: ds.1.fill
+            value: '3'
+          - type: STRING
+            name: ds.1.items.0
+            value: db connections reserved
+          - type: INTEGER
+            name: ds.1.stacked
+            value: '1'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '0'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.2.data_set_label
+            value: free
+          - type: INTEGER
+            name: ds.2.fill
+            value: '3'
+          - type: STRING
+            name: ds.2.items.0
+            value: db connections free
+          - type: INTEGER
+            name: ds.2.stacked
+            value: '1'
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: honeycomb
+          name: Records in DB per type
+          y: '5'
           width: '72'
           height: '5'
           fields:
-          - type: GRAPH
-            name: graphid.0
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: '* DB'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^(\S+) ","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: honeycomb
+          name: DB ↔ Search difference per type (green = equal)
+          y: '10'
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 33A02C
+          - type: STRING
+            name: items.0
+            value: '* DB-search'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^(\S+) ","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+          - type: STRING
+            name: thresholds.0.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '-999999999'
+          - type: STRING
+            name: thresholds.1.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '1'
+        - type: svggraph
+          name: New records in DB, all types, per hour (count growth)
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: changes
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* DB changes'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+      - name: Search
+        widgets:
+        - type: item
+          name: Search status
+          width: '12'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: decimal_places
+            value: '0'
+          - type: INTEGER
+            name: desc_size
+            value: '12'
+          - type: ITEM
+            name: itemid.0
             value:
               host: RERO Invenio Monitoring
-              name: db connections
+              key: search_status
+          - type: INTEGER
+            name: show.0
+            value: '2'
+          - type: INTEGER
+            name: show.1
+            value: '3'
           - type: STRING
-            name: reference
-            value: CAAAC
-        - type: graphprototype
+            name: thresholds.0.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: FFC107
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '1'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '2'
+          - type: INTEGER
+            name: value_size
+            value: '40'
+        - type: svggraph
+          name: Search shards
           y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: primary
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: active primary shards
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: active
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: active shards
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '1'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.2.data_set_label
+            value: initializing
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: initializing shards
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: INTEGER
+            name: ds.3.axisy
+            value: '1'
+          - type: STRING
+            name: ds.3.color
+            value: FF7F00
+          - type: INTEGER
+            name: ds.3.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.3.data_set_label
+            value: relocating
+          - type: INTEGER
+            name: ds.3.fill
+            value: '0'
+          - type: STRING
+            name: ds.3.items.0
+            value: relocating shards
+          - type: INTEGER
+            name: ds.3.width
+            value: '2'
+          - type: INTEGER
+            name: ds.4.axisy
+            value: '1'
+          - type: STRING
+            name: ds.4.color
+            value: 6A3D9A
+          - type: INTEGER
+            name: ds.4.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.4.data_set_label
+            value: unassigned
+          - type: INTEGER
+            name: ds.4.fill
+            value: '0'
+          - type: STRING
+            name: ds.4.items.0
+            value: unassigned shards
+          - type: INTEGER
+            name: ds.4.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Search nodes
+          x: '12'
+          width: '30'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: nodes
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: number of nodes
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: data nodes
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: number of data nodes
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Pending tasks (left) and max wait in queue (right)
+          x: '42'
+          width: '30'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: pending
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: number of pending tasks
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: max wait
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: task max waiting in queue
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+      - name: Redis
+        widgets:
+        - type: svggraph
+          name: Redis memory (used, RSS, peak)
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* memory'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: '* memory rss'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '0'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: '* memory peak'
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '3'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Redis commands per second / connected clients (right)
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* commands'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: '* clients connected'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Redis keyspace hits and misses per second
+          y: '10'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* keyspace hits'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: '* keyspace misses'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Redis keys per database
+          y: '15'
+          width: '72'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* db* keys'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Redis CPU (% of one core)
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* cpu user'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: '* cpu sys'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Redis connections per second (new / rejected)
+          x: '36'
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* connections'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: '* connections rejected'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Redis network in and out
+          x: '36'
+          y: '10'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* net input'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: '* net output'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '2'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+      - name: Search indices
+        widgets:
+        - type: honeycomb
+          name: Documents per index
+          width: '72'
+          height: '6'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: '*-v0.* count'
+          - type: STRING
+            name: items.1
+            value: '*-v1.* count'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^([^- ]+)","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: honeycomb
+          name: Deleted documents per index, % (yellow ≥ 33 % above merge target, red ≥ 50 % = trigger)
+          y: '6'
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 33A02C
+          - type: STRING
+            name: items.0
+            value: '*-v0.* deleted %'
+          - type: STRING
+            name: items.1
+            value: '*-v1.* deleted %'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^([^- ]+)","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '1'
+          - type: STRING
+            name: thresholds.0.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.1.color
+            value: FFC107
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '33'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '50'
+      - name: DB search graphs
+        widgets:
+        - type: graphprototype
+          y: '0'
           width: '72'
           height: '32'
           fields:
@@ -1645,172 +3402,7 @@ zabbix_export:
           - type: INTEGER
             name: rows
             value: '8'
-      - name: Redis
-        widgets:
-        - type: graphprototype
-          width: '36'
-          height: '5'
-          fields:
-          - type: INTEGER
-            name: columns
-            value: '1'
-          - type: GRAPH_PROTOTYPE
-            name: graphid.0
-            value:
-              host: RERO Invenio Monitoring
-              name: '{#CACHE} redis cpu'
-          - type: STRING
-            name: reference
-            value: CAAAD
-        - type: graphprototype
-          y: '5'
-          width: '36'
-          height: '5'
-          fields:
-          - type: INTEGER
-            name: columns
-            value: '1'
-          - type: GRAPH_PROTOTYPE
-            name: graphid.0
-            value:
-              host: RERO Invenio Monitoring
-              name: '{#CACHE} redis network'
-          - type: STRING
-            name: reference
-            value: CAAAF
-        - type: graphprototype
-          y: '10'
-          width: '72'
-          height: '5'
-          fields:
-          - type: INTEGER
-            name: columns
-            value: '1'
-          - type: GRAPH_PROTOTYPE
-            name: graphid.0
-            value:
-              host: RERO Invenio Monitoring
-              name: '{#CACHE} redis keyspace'
-          - type: STRING
-            name: reference
-            value: CAAAH
-        - type: graphprototype
-          x: '36'
-          width: '36'
-          height: '5'
-          fields:
-          - type: INTEGER
-            name: columns
-            value: '1'
-          - type: GRAPH_PROTOTYPE
-            name: graphid.0
-            value:
-              host: RERO Invenio Monitoring
-              name: '{#CACHE} memory'
-          - type: STRING
-            name: reference
-            value: CAAAE
-        - type: graphprototype
-          x: '36'
-          y: '5'
-          width: '35'
-          height: '5'
-          fields:
-          - type: INTEGER
-            name: columns
-            value: '1'
-          - type: GRAPH_PROTOTYPE
-            name: graphid.0
-            value:
-              host: RERO Invenio Monitoring
-              name: '{#CACHE} redis commands, connections'
-          - type: STRING
-            name: reference
-            value: CAAAG
-      - name: WWW
-        widgets:
-        - type: graph
-          width: '72'
-          height: '5'
-          fields:
-          - type: GRAPH
-            name: graphid
-            value:
-              host: RERO Invenio Monitoring
-              name: www
-          - type: STRING
-            name: reference
-            value: CAAAI
-      - name: SEARCH
-        widgets:
-        - type: itemhistory
-          width: '36'
-          height: '5'
-          fields:
-          - type: ITEM
-            name: columns.0.itemid
-            value:
-              host: RERO Invenio Monitoring
-              key: search_status
-          - type: STRING
-            name: columns.0.name
-            value: status
-          - type: STRING
-            name: reference
-            value: CAAAJ
-          - type: INTEGER
-            name: show_lines
-            value: '3'
-          - type: INTEGER
-            name: show_timestamp
-            value: '1'
-          - type: STRING
-            name: time_period.from
-            value: now-1y
-          - type: STRING
-            name: time_period.to
-            value: now
-        - type: graph
-          y: '5'
-          width: '36'
-          height: '5'
-          fields:
-          - type: GRAPH
-            name: graphid
-            value:
-              host: RERO Invenio Monitoring
-              name: search tasks
-          - type: STRING
-            name: reference
-            value: CAAAK
-        - type: graph
-          x: '36'
-          width: '36'
-          height: '5'
-          fields:
-          - type: GRAPH
-            name: graphid
-            value:
-              host: RERO Invenio Monitoring
-              name: search nodes
-          - type: STRING
-            name: reference
-            value: CAAAM
-        - type: graph
-          x: '36'
-          y: '5'
-          width: '36'
-          height: '5'
-          fields:
-          - type: GRAPH
-            name: graphid
-            value:
-              host: RERO Invenio Monitoring
-              name: search shards
-          - type: STRING
-            name: reference
-            value: CAAAL
-      - name: Search indices
+      - name: Search index graphs
         widgets:
         - type: graphprototype
           width: '72'
@@ -1830,7 +3422,7 @@ zabbix_export:
           - type: INTEGER
             name: rows
             value: '15'
-      - name: Search indices OPLG
+      - name: Operation log graphs
         widgets:
         - type: graphprototype
           width: '72'
@@ -1870,6 +3462,209 @@ zabbix_export:
           - type: INTEGER
             name: rows
             value: '15'
+    - uuid: ccd3bc4016ae4edc9efcb1550b6bf724
+      name: Operation logs
+      pages:
+      - name: Operation logs
+        widgets:
+        - type: honeycomb
+          name: Operation log documents per year
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: operation_logs-* count
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("operation_logs-([0-9]+)","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: honeycomb
+          name: Operation log index size per year
+          y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 6A3D9A
+          - type: STRING
+            name: items.0
+            value: operation_logs-* size
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("operation_logs-([0-9]+)","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: svggraph
+          name: 'Operation log: new documents per hour per year (total of all years on right axis)'
+          y: '10'
+          width: '36'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '0'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: operation_logs-* new documents per hour
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: total (right axis)
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: operation_logs-* new documents per hour
+          - type: INTEGER
+            name: ds.1.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '3'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+        - type: svggraph
+          name: Operation log index size per year (total on right axis)
+          x: '36'
+          y: '10'
+          width: '36'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '0'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: operation_logs-* size
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: total (right axis)
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: operation_logs-* size
+          - type: INTEGER
+            name: ds.1.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '3'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
     valuemaps:
     - uuid: 6ebe043695714038a1c04c3676099573
       name: Search cluster state
@@ -1900,10 +3695,9 @@ zabbix_export:
     - tag: sla
       value: availability
   - uuid: 1577979bb1264d3da8ad6bbc6863a2bf
-    expression: last(/RERO Invenio Monitoring/web.test.in[API,,bps])<300000
-    name: Web scenario "API" slow
+    expression: avg(/RERO Invenio Monitoring/web.test.time[API,api,resp],15m)>{$WEB.API.SLOW}
+    name: Web scenario "API" slow (avg response > {$WEB.API.SLOW}s for 15m)
     url: '{$ADDRESS}{$WEB_API}'
-    status: DISABLED
     priority: WARNING
     manual_close: 'YES'
   - uuid: 3ca08c230f3d48b8883df3a14c4bb1b9
@@ -1917,10 +3711,9 @@ zabbix_export:
     - tag: sla
       value: availability
   - uuid: 400415635b0244d88a13ce52b1b5c267
-    expression: last(/RERO Invenio Monitoring/web.test.in[UI,,bps])<30000
-    name: Web scenario "UI" slow
+    expression: avg(/RERO Invenio Monitoring/web.test.time[UI,ping,resp],15m)>{$WEB.UI.SLOW}
+    name: Web scenario "UI" slow (avg response > {$WEB.UI.SLOW}s for 15m)
     url: '{$ADDRESS}{$WEB_UI}'
-    status: DISABLED
     priority: WARNING
     manual_close: 'YES'
   graphs:
