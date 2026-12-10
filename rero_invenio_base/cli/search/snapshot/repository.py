@@ -38,16 +38,21 @@ def list_repository():
 @click.argument("repository")
 @click.argument("location")
 @click.option("-c", "--compress", is_flag=True, default=False, help="Enable LZ4 compression for snapshot files.")
-def create_repository(repository, location, compress):
+@click.option(
+    "-r", "--readonly", is_flag=True, default=False, help="Register the repository read only, for restores only."
+)
+def create_repository(repository, location, compress, readonly):
     """Create a shared filesystem snapshot repository.
 
     The repository is registered at LOCATION/REPOSITORY on the filesystem.
     The path must be accessible from all Search nodes (e.g. an NFS mount).
+    A cluster that only restores the snapshots of another one registers it
+    with --readonly, so it can neither write nor delete them.
     """
     try:
         snapshot_body = {
             "type": "fs",
-            "settings": {"location": os.path.join(location, repository), "compress": compress},
+            "settings": {"location": os.path.join(location, repository), "compress": compress, "readonly": readonly},
         }
         click.secho(
             json.dumps(

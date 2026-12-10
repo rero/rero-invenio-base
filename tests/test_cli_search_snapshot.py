@@ -186,6 +186,24 @@ def test_repository_command_errors_exit_1(app, search_runner, monkeypatch, comma
     assert "repository_exception" in res.output
 
 
+@pytest.mark.parametrize(("args", "readonly"), [([], False), (["--readonly"], True)], ids=["writable", "readonly"])
+def test_repository_create_readonly(app, search_runner, monkeypatch, args, readonly):
+    """Create registers the repository read only with --readonly."""
+    captured = {}
+
+    def create(repository, body=None, **kwargs):
+        captured.update(repository=repository, body=body)
+        return {"acknowledged": True}
+
+    repository_cli = sys.modules[create_repository.callback.__module__]
+    monkeypatch.setattr(
+        repository_cli, "current_search_client", SimpleNamespace(snapshot=SimpleNamespace(create_repository=create))
+    )
+    res = search_runner.invoke(create_repository, ["tests", "/backup", *args], obj=app)
+    assert res.exit_code == 0
+    assert captured["body"]["settings"] == {"location": "/backup/tests", "compress": False, "readonly": readonly}
+
+
 def test_snapshot_restore_deletes_instance_indices(app, search_runner, monkeypatch):
     """Restore --delete drops the instance indices and leaves the global state alone."""
     monkeypatch.setitem(app.config, "SEARCH_INDEX_PREFIX", "records-")
