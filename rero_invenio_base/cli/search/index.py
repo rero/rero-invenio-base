@@ -6,6 +6,7 @@
 import json
 import sys
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pprint import pformat
 
@@ -131,6 +132,52 @@ def _do_reindex(src, dest, interval, verbose, label="Task"):
     if interval > 0:
         return _watch_reindex_task(task, interval, verbose)
     return True
+
+
+@contextmanager
+def _fast_copy(index, enabled):
+    """Copy into an index without refreshes nor replicas, then put its settings back.
+
+    Each refresh and each replica write slow a bulk copy down. The original
+    ``refresh_interval`` and ``number_of_replicas`` are put back in any case.
+    After a successful copy only, the index is refreshed and the replicas are
+    waited for, so that the alias only moves to a complete index; a failed
+    copy moves no alias and keeps its exit status. A cluster with too few data
+    nodes for the replicas is only waited for until yellow.
+
+    :param index: index receiving the copy.
+    :param enabled: False leaves the settings untouched.
+    """
+    if not enabled:
+        yield
+        return
+    settings = current_search_client.indices.get_settings(
+        index=index, name="index.refresh_interval,index.number_of_replicas"
+    )
+    original = settings.get(index, {}).get("settings", {}).get("index", {})
+    replicas = original.get("number_of_replicas", "1")
+    current_search_client.indices.put_settings(
+        index=index, body={"index": {"refresh_interval": "-1", "number_of_replicas": 0}}
+    )
+    click.secho(f"{index}: refresh and replicas disabled during the copy.", fg="yellow")
+    try:
+        yield
+    finally:
+        current_search_client.indices.put_settings(
+            index=index,
+            body={"index": {"refresh_interval": original.get("refresh_interval"), "number_of_replicas": replicas}},
+        )
+    # reached after a successful copy only: a failure leaves through the finally
+    current_search_client.indices.refresh(index=index)
+    data_nodes = current_search_client.cluster.health(index=index)["number_of_data_nodes"]
+    status = "green" if int(replicas) < data_nodes else "yellow"
+    click.secho(f"{index}: settings restored, waiting for {status}.", fg="yellow")
+    # the server waits up to 1h, the client a bit longer to get its answer
+    health = current_search_client.cluster.health(
+        index=index, wait_for_status=status, params={"timeout": "1h"}, request_timeout=3660
+    )
+    if health.get("timed_out"):
+        click.secho(f"{index}: still {health.get('status')} after 1h, the replicas are being copied.", fg="red")
 
 
 def _switch_aliases(from_index, to_index):
@@ -321,7 +368,14 @@ def update_mapping(aliases, settings):
 @click.option("-t", "--templates/--no-templates", "templates", is_flag=True, default=True)
 @click.option("-v", "--verbose/--no-verbose", "verbose", is_flag=True, default=False)
 @click.option("-n", "--interval", default=1, type=int, help="seconds to wait between updates")
-def move_index(resource, old, new, templates, verbose, interval):
+@click.option(
+    "-f",
+    "--fast/--no-fast",
+    "fast",
+    default=True,
+    help="Copy without refreshes nor replicas, put back before the switch (ignored with --interval 0).",
+)
+def move_index(resource, old, new, templates, verbose, interval, fast):
     """Move index using the Search resource.
 
     :param resource: the resource such as documents.
@@ -329,6 +383,8 @@ def move_index(resource, old, new, templates, verbose, interval):
     :param new: full name of the fresh created index
     :param verbose: display additional message.
     :param templates: update also the Search templates.
+    :param interval: seconds between reindex task polls (0 = fire and forget).
+    :param fast: disable refreshes and replicas of the new index during the copy.
     """
     _, f_mapping = _resource_mapping(resource)
     try:
@@ -338,8 +394,10 @@ def move_index(resource, old, new, templates, verbose, interval):
         sys.exit(1)
     _create_index(new, f_mapping)
 
-    if not _do_reindex(old, new, interval, verbose):
-        sys.exit(2)
+    # without waiting for the copy, nothing would put the settings back
+    with _fast_copy(new, fast and interval > 0):
+        if not _do_reindex(old, new, interval, verbose):
+            sys.exit(2)
 
     try:
         _switch_aliases(old, new)
@@ -349,13 +407,14 @@ def move_index(resource, old, new, templates, verbose, interval):
         sys.exit(3)
 
 
-def _reindex_pass(src, dest, interval, verbose, label, src_label, dest_label, confirm_msg, abort_msg, exit_base):
+def _reindex_pass(src, dest, interval, verbose, fast, label, src_label, dest_label, confirm_msg, abort_msg, exit_base):
     """Reindex src→dest, display counts, ask for confirmation, switch aliases, delete src.
 
     :param src: source index.
     :param dest: destination index.
     :param interval: seconds between reindex task polls (0 = fire and forget).
     :param verbose: show reindex task progress.
+    :param fast: disable refreshes and replicas of dest during the copy.
     :param label: prefix shown before the reindex task id.
     :param src_label: short description of src shown in the count line.
     :param dest_label: short description of dest shown in the count line.
@@ -364,8 +423,10 @@ def _reindex_pass(src, dest, interval, verbose, label, src_label, dest_label, co
     :param exit_base: base exit code; switch failure = exit_base+1, delete failure = exit_base+2.
     :returns: True if completed, False if the user aborted.
     """
-    if not _do_reindex(src, dest, interval, verbose, label=label):
-        sys.exit(exit_base)
+    # without waiting for the copy, nothing would put the settings back
+    with _fast_copy(dest, fast and interval > 0):
+        if not _do_reindex(src, dest, interval, verbose, label=label):
+            sys.exit(exit_base)
 
     if interval <= 0:
         # nothing waited for the copy, so its documents are still on their way:
@@ -417,7 +478,14 @@ def _reindex_pass(src, dest, interval, verbose, label, src_label, dest_label, co
     default=False,
     help="Rebuild keeping the same index name (double-move via temp index).",
 )
-def rebuild_index(resource, templates, verbose, interval, name, inplace):
+@click.option(
+    "-f",
+    "--fast/--no-fast",
+    "fast",
+    default=True,
+    help="Copy without refreshes nor replicas, put back before the switch (ignored with --interval 0).",
+)
+def rebuild_index(resource, templates, verbose, interval, name, inplace, fast):
     """Reindex a resource into an up-to-date index without data loss.
 
     Normal mode (default): migrate directly ``old → new_index`` where
@@ -433,6 +501,7 @@ def rebuild_index(resource, templates, verbose, interval, name, inplace):
     :param interval: seconds between reindex task updates (0 = fire and forget).
     :param name: explicit destination index name; defaults to registered name + today's date.
     :param inplace: evacuate the current index to a temp before migrating to new_index.
+    :param fast: disable refreshes and replicas of each destination during its copy.
     """
     registered_index, f_mapping = _resource_mapping(resource)
     new_index = name or f"{registered_index}-{datetime.now(UTC).strftime('%Y%m%d')}"
@@ -473,6 +542,7 @@ def rebuild_index(resource, templates, verbose, interval, name, inplace):
             dest=tmp_index,
             interval=interval,
             verbose=verbose,
+            fast=fast,
             label="Task (pass 1)",
             src_label="current",
             dest_label="temp",
@@ -502,6 +572,7 @@ def rebuild_index(resource, templates, verbose, interval, name, inplace):
         dest=final_dest,
         interval=interval,
         verbose=verbose,
+        fast=fast,
         label="Task (pass 2)" if inplace else "Task",
         src_label="temp" if inplace else "old",
         dest_label="rebuilt" if inplace else "new",
