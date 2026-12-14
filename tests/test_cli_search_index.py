@@ -105,6 +105,12 @@ def test_cli_search_info_with_options(app, search_runner):
         assert res.exit_code == 0
 
 
+def _mock_fast_copy(mock_client, index="new-index", replicas="2"):
+    """Answer the settings and health calls of the fast copy on a mocked client."""
+    mock_client.indices.get_settings.return_value = {index: {"settings": {"index": {"number_of_replicas": replicas}}}}
+    mock_client.cluster.health.return_value = {"number_of_data_nodes": 3, "status": "green", "timed_out": False}
+
+
 def test_cli_search_move_index_error_create(app, search_runner):
     """Test move index exits 1 when the destination index cannot be created.
 
@@ -142,6 +148,7 @@ def test_cli_search_move_index_error_reindex(app, search_runner):
         mock_open.return_value.__enter__.return_value.read.return_value = '{"mappings": {}}'
         mock_client.reindex.return_value = {"task": "task-1"}
         mock_client.tasks.get.return_value = {"completed": True, "response": {"failures": ["boom"]}}
+        _mock_fast_copy(mock_client)
 
         res = runner.invoke(move_index, ["records", "old-index", "new-index", "--no-templates"], obj=app)
 
@@ -150,6 +157,10 @@ def test_cli_search_move_index_error_reindex(app, search_runner):
         # The create stage ran against the mocked client, never the real cluster.
         mock_client.indices.create.assert_called_once()
         assert not current_search_client.indices.exists(index="new-index")
+        # A failed copy still puts the settings of the new index back, without waiting for its replicas.
+        restored = mock_client.indices.put_settings.call_args_list[-1].kwargs["body"]["index"]
+        assert restored == {"refresh_interval": None, "number_of_replicas": "2"}
+        mock_client.cluster.health.assert_not_called()
 
 
 def test_cli_search_move_index_error_switch(app, search_runner):
@@ -166,12 +177,59 @@ def test_cli_search_move_index_error_switch(app, search_runner):
         mock_client.reindex.return_value = {"task": "task-1"}
         mock_client.tasks.get.return_value = {"completed": True, "response": {}}
         mock_client.indices.get_alias.side_effect = Exception("Switch failed")
+        _mock_fast_copy(mock_client)
 
         res = runner.invoke(move_index, ["records", "old-index", "new-index", "--no-templates"], obj=app)
 
         assert res.exit_code == 3
         assert "ERROR SWITCH: Switch failed" in res.output
         assert not current_search_client.indices.exists(index="new-index")
+
+
+@pytest.mark.parametrize(
+    "options",
+    [["--no-fast"], ["--interval", "0"]],
+    ids=["no-fast", "not-waiting"],
+)
+def test_cli_search_move_index_keeps_settings(app, search_runner, options):
+    """Without --fast, or without waiting for the copy, the settings of the new index are left alone."""
+    with (
+        patch("rero_invenio_base.cli.search.index.current_search_client", new=MagicMock()) as mock_client,
+        patch("rero_invenio_base.cli.search.index.current_search", new=MagicMock()) as mock_search,
+        patch("builtins.open", create=True) as mock_open,
+    ):
+        mock_search.aliases.get.return_value = {"test": "mapping.json"}
+        mock_open.return_value.__enter__.return_value.read.return_value = '{"mappings": {}}'
+        mock_client.reindex.return_value = {"task": "task-1"}
+        mock_client.tasks.get.return_value = {"completed": True, "response": {}}
+
+        res = search_runner.invoke(
+            move_index, ["records", "old-index", "new-index", "--no-templates", *options], obj=app
+        )
+
+        assert res.exit_code == 0, res.output
+        mock_client.indices.put_settings.assert_not_called()
+
+
+def test_cli_search_move_index_fast_copy(app, search_runner, new_index_name1, new_index_name2):
+    """The fast copy moves every document and puts the refresh and replica settings back."""
+    current_search_client.indices.create(
+        index=new_index_name1, body={"settings": {"number_of_shards": 1, "number_of_replicas": 0}}
+    )
+    for pid in range(3):
+        current_search_client.index(index=new_index_name1, id=pid, body={"title": f"title {pid}"})
+    current_search_client.indices.refresh(index=new_index_name1)
+    current_search_client.indices.put_alias(index=new_index_name1, name="test-alias")
+
+    res = search_runner.invoke(move_index, ["records", new_index_name1, new_index_name2, "--no-templates"], obj=app)
+
+    assert res.exit_code == 0, res.output
+    assert "refresh and replicas disabled during the copy" in res.output
+    assert current_search_client.count(index=new_index_name2)["count"] == 3
+    settings = current_search_client.indices.get_settings(index=new_index_name2)[new_index_name2]["settings"]["index"]
+    assert settings.get("refresh_interval") != "-1"
+    assert settings["number_of_replicas"] == "1"
+    assert list(current_search_client.indices.get_alias(name="test-alias")) == [new_index_name2]
 
 
 # Integration tests using real OpenSearch instance
