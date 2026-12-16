@@ -19,6 +19,7 @@ from flask.cli import with_appcontext
 from invenio_search import current_search_client
 from opensearchpy.exceptions import OpenSearchException
 
+from ....modules.monitoring.api import SNAPSHOT_POLICIES_SIZE
 from ...shared import abort_if_false
 
 _POLICIES = "/_plugins/_sm/policies"
@@ -79,7 +80,8 @@ def list_policy(names_only):
 
     :param names_only: print bare policy names instead of a table.
     """
-    if not (policies := _request("GET", _POLICIES).get("policies")):
+    # without `size` only the first 20 policies are returned
+    if not (policies := _request("GET", _POLICIES, params={"size": SNAPSHOT_POLICIES_SIZE}).get("policies")):
         click.secho("No policies found.", fg="yellow")
         return
     if names_only:

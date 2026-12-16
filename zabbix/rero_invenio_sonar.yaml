@@ -1,0 +1,158 @@
+# SPDX-FileCopyrightText: Fondation RERO+
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+zabbix_export:
+  version: '8.0'
+  template_groups:
+  - uuid: db3cead23448485a8851b27b6f33036c
+    name: hg_invenio
+  templates:
+  - uuid: d8725dcc60834a96a77c1ffda4cda903
+    template: RERO Invenio SONAR
+    name: RERO Invenio SONAR
+    description: 'What only sonar has: URN counts, from its own route /api/monitoring/urn. Link it beside RERO Invenio; {$ADDRESS} and
+      {$ACCESS_TOKEN} as there. Link RERO Invenio Statistics for the statistics indices.'
+    groups:
+    - name: hg_invenio
+    items:
+    - uuid: 0229f5418ac94ef8866e85e1368df476
+      name: registered
+      type: HTTP_AGENT
+      key: urn_registered
+      delay: 10m
+      history: 90d
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.body.data["registered"].["count"]
+      timeout: 30s
+      url: '{$ADDRESS}{$URN_COUNTS}'
+      headers:
+      - name: Authorization
+        value: Bearer {$ACCESS_TOKEN}
+      output_format: JSON
+      tags:
+      - tag: Monitoring
+        value: sonar
+    - uuid: 7f937978942e42158127c259561352c7
+      name: reserved
+      type: HTTP_AGENT
+      key: urn_reserved
+      delay: 10m
+      history: 90d
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.body.data["reserved"].["count"]
+      timeout: 30s
+      url: '{$ADDRESS}{$URN_COUNTS}'
+      headers:
+      - name: Authorization
+        value: Bearer {$ACCESS_TOKEN}
+      output_format: JSON
+      tags:
+      - tag: Monitoring
+        value: sonar
+      triggers:
+      - uuid: 43a4e4d125c94c218e2922abd5277992
+        expression: last(/RERO Invenio SONAR/urn_reserved)>0
+        name: URN reserved
+        priority: WARNING
+    tags:
+    - tag: target
+      value: invenio
+    macros:
+    - macro: '{$ACCESS_TOKEN}'
+      description: Token of a user with the monitoring role.
+    - macro: '{$URN_COUNTS}'
+      value: /api/monitoring/urn
+    dashboards:
+    - uuid: 528e481bcf7c4ed7b120a80d2bc0e8a0
+      name: SONAR
+      auto_start: 'YES'
+      pages:
+      - name: URN
+        widgets:
+        - type: svggraph
+          name: URNs registered and reserved
+          width: '72'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: registered
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: registered
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '1'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: reserved
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: reserved
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+  graphs:
+  - uuid: 93c3410cb6e046998397731eeccda22b
+    name: URN count
+    graph_items:
+    - drawtype: BOLD_LINE
+      color: 1A7C11
+      calc_fnc: ALL
+      item:
+        host: RERO Invenio SONAR
+        key: urn_registered
+    - sortorder: '1'
+      drawtype: BOLD_LINE
+      color: E53935
+      yaxisside: RIGHT
+      calc_fnc: ALL
+      item:
+        host: RERO Invenio SONAR
+        key: urn_reserved
