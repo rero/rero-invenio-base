@@ -47,3 +47,23 @@ def display():
     """
     run_on_worker(code, "display")
     assert capsys.readouterr().out == "hello\n"
+
+
+def test_tasks_whole_code_with_functions(capsys):
+    """Without function name, the functions of the code can use its imports and each other."""
+    code = """
+import json
+
+
+def greet():
+    return json.dumps("hello")
+
+
+def display():
+    print(greet())
+
+
+display()
+    """
+    assert run_on_worker(code) is None
+    assert capsys.readouterr().out == '"hello"\n'

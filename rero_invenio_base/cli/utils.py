@@ -152,7 +152,8 @@ def check_license(excluded, verbose):
     """Check the SPDX license headers of the files tracked by git.
 
     The whole repository is checked, from whichever of its folders the command
-    runs. Exits 1 when a file misses its header.
+    runs, and the excluded paths are relative to its root. Exits 1 when a file
+    misses its header.
     """
     click.secho("Testing SPDX license headers.", fg="green")
     try:
@@ -229,19 +230,24 @@ def token_create(name, user, scopes, internal, access_token):
     """Create a personal OAuth token and print it.
 
     A token given with ``--access_token`` that the user already owns is printed
-    again instead of being created twice. Exits 1 when the user or a scope does
-    not exist, or when another user owns the given token.
+    again instead of being created twice; the scopes, when given, replace the
+    ones it has. Exits 1 when the user or a scope does not exist, or when
+    another user owns the given token.
     """
-    if not user:
-        raise click.ClickException("No user found.")
     # validated here, as option callbacks of plugin commands run without the app context
     try:
         validate_scopes(scopes)
     except ScopeDoesNotExists as error:
         raise click.ClickException(f"Scope {error.scope} does not exist.") from error
+    if not user:
+        raise click.ClickException("No user found.")
     if access_token and (token := Token.query.filter_by(access_token=access_token).first()):
         if token.user_id != user.id:
             raise click.ClickException("The access token belongs to another user.")
+        if scopes and set(scopes) != set(token.scopes):
+            token.scopes = scopes
+            db.session.commit()
+            click.secho(f"Scopes of the existing token set to: {', '.join(scopes)}", fg="yellow", err=True)
     else:
         token = create_personal(name, user.id, scopes=scopes, is_internal=internal, access_token=access_token)
         db.session.commit()

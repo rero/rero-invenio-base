@@ -41,6 +41,15 @@ def test_health_reports_every_service(app, search, broker, monkeypatch):
     assert "secret" not in res.output
 
 
+def test_health_hides_the_credentials_of_every_broker(app, search, broker, monkeypatch):
+    """Each broker of a failover URL is printed without its credentials."""
+    monkeypatch.setitem(app.config, "BROKER_URL", "amqp://u:secret1@mq1:5672//;amqp://u:secret2@mq2//")
+    res = CliRunner().invoke(health)
+    assert res.exit_code == 0
+    assert "amqp://mq1:5672//;amqp://mq2//" in res.output
+    assert "secret" not in res.output
+
+
 @pytest.mark.parametrize(
     ("cluster_health", "expected"),
     [

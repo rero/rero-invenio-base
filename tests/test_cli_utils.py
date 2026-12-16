@@ -226,6 +226,15 @@ def test_check_license_exclude(tmp_path, monkeypatch):
     assert res.exit_code == 0, res.output
 
 
+def test_check_license_exclude_from_subfolder(tmp_path, monkeypatch):
+    """The excluded paths are relative to the root, also from inside an excluded folder."""
+    _git_repo(tmp_path, monkeypatch, {"good.py": HEADER, "data/wiki/page.md": "page\n", ".github/note.md": "note\n"})
+    for folder in ("data/wiki", ".github"):
+        monkeypatch.chdir(tmp_path / folder)
+        res = CliRunner().invoke(check_license, ["-e", "data/wiki/"])
+        assert res.exit_code == 0, res.output
+
+
 def test_check_license_from_subfolder(tmp_path, monkeypatch):
     """The whole repository is checked, not only the folder the command runs from."""
     _git_repo(tmp_path, monkeypatch, {"bad.py": "x = 1\n", "sub/good.py": HEADER})
@@ -233,14 +242,6 @@ def test_check_license_from_subfolder(tmp_path, monkeypatch):
     res = CliRunner().invoke(check_license, [])
     assert res.exit_code == 1
     assert "../bad.py: Missing license header" in res.output
-
-
-def test_check_license_exclude_from_subfolder(tmp_path, monkeypatch):
-    """--exclude matches repository paths, also from inside the excluded folder."""
-    _git_repo(tmp_path, monkeypatch, {"good.py": HEADER, "data/wiki/page.md": "page\n"})
-    monkeypatch.chdir(tmp_path / "data" / "wiki")
-    res = CliRunner().invoke(check_license, ["-e", "data/wiki/"])
-    assert res.exit_code == 0, res.output
 
 
 def test_check_license_outside_git(tmp_path, monkeypatch):
@@ -325,7 +326,7 @@ def test_token_create_scopes(oauth2server_app, users):
     assert Token.query.count() == 1
 
 
-def test_token_create_scopes_without_app_context(oauth2server_app, users):
+def test_token_create_scopes_without_app_context(oauth2server_app):
     """The scopes are validated once the command pushed the app context, as for a plugin command."""
     results = []
     # a new thread starts without the app context of the test
@@ -333,7 +334,7 @@ def test_token_create_scopes_without_app_context(oauth2server_app, users):
         target=lambda: results.append(
             CliRunner().invoke(
                 token_create,
-                ["-n", "monitoring", "-u", "admin@rero.ch", "-s", "unknown"],
+                ["-n", "monitoring", "-u", "nobody@rero.ch", "-s", "unknown"],
                 obj=ScriptInfo(create_app=lambda: oauth2server_app),
             )
         )
@@ -342,6 +343,21 @@ def test_token_create_scopes_without_app_context(oauth2server_app, users):
     thread.join()
     assert results[0].exit_code == 1
     assert "Scope unknown does not exist." in results[0].output
+
+
+def test_token_create_existing_token_scopes(oauth2server_app, users):
+    """The given scopes replace the ones of an existing token, which keeps them when none is given."""
+    args = ["-n", "monitoring", "-u", "admin@rero.ch", "-t", "my-token"]
+    assert CliRunner().invoke(token_create, args).exit_code == 0
+    assert Token.query.one().scopes == []
+    res = CliRunner().invoke(token_create, [*args, "-s", "monitoring:read"])
+    assert res.exit_code == 0, res.output
+    assert res.stdout.strip() == "my-token"
+    assert "monitoring:read" in res.stderr
+    assert Token.query.one().scopes == ["monitoring:read"]
+    res = CliRunner().invoke(token_create, args)
+    assert res.stderr == ""
+    assert Token.query.one().scopes == ["monitoring:read"]
 
 
 def test_token_create_unknown_user(oauth2server_app):

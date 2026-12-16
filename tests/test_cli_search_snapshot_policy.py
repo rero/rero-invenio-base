@@ -69,7 +69,8 @@ def test_list_policy_table(app, search_runner, sm_request):
     assert "my-repo" in res.output
     assert "ENABLED" in res.output
     assert "DISABLED" in res.output
-    sm_request.assert_called_once_with("GET", "/_plugins/_sm/policies", body=None, params=None)
+    # without a size, the API returns 20 policies at most
+    sm_request.assert_called_once_with("GET", "/_plugins/_sm/policies", body=None, params={"size": 1000})
 
 
 def test_list_policy_names_only(app, search_runner, sm_request):

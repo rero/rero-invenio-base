@@ -63,7 +63,9 @@ def queue_list(timeout):
         with celery_app.connection() as conn:
             for q_name in sorted(queue_names):
                 try:
-                    depth = conn.default_channel.queue_declare(q_name, passive=True).message_count
+                    # a passive declaration of an unknown queue closes its channel
+                    with conn.channel() as channel:
+                        depth = channel.queue_declare(q_name, passive=True).message_count
                 except Exception:
                     depth = "?"
                 color = "yellow" if depth and depth != "?" and depth > 0 else None

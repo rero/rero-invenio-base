@@ -18,6 +18,7 @@ from invenio_i18n.ext import current_i18n
 MAX_XLSX_ROWS = 1_048_576
 MAX_XLSX_COLUMNS = 16_384
 MAX_XLSX_COLUMN_WIDTH = 255
+MAX_XLSX_CELL_LENGTH = 32_767
 
 ZIP32_VERSION = 20
 ZIP32_MAX_VALUE = 0xFFFFFFFE
@@ -68,6 +69,8 @@ STYLES = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 # naive on purpose: a serial counts wall-clock days, it carries no timezone.
 EXCEL_EPOCH = datetime(1899, 12, 30)  # noqa: DTZ001
+# Excel has no date before 1900, and counts a day too much until its inexistent 1900-02-29.
+EXCEL_FIRST_DATE = datetime(1900, 3, 1)  # noqa: DTZ001
 INVALID_WORKSHEET_NAME_CHARACTERS = set("[]:*?/\\")
 
 
@@ -333,7 +336,11 @@ def column_width(value):
 
 
 def excel_serial(value):
-    """Return an Excel serial number for an ISO date or datetime."""
+    """Return an Excel serial number for an ISO date or datetime.
+
+    :returns: the serial number, or None for a value to write as text: no date,
+        or a date too early for Excel.
+    """
     value = str(value).strip()
     try:
         parsed = datetime.fromisoformat(value) if "T" in value else date.fromisoformat(value)
@@ -347,6 +354,8 @@ def excel_serial(value):
     else:
         parsed = datetime(parsed.year, parsed.month, parsed.day)  # noqa: DTZ001
 
+    if parsed < EXCEL_FIRST_DATE:
+        return None
     delta = parsed - EXCEL_EPOCH
     serial = Decimal(delta.days)
     serial += Decimal(delta.seconds) / Decimal(86_400)
@@ -369,6 +378,19 @@ def clean_xml_text(value):
         else:
             characters.append("\ufffd")
     return "".join(characters)
+
+
+def excel_text(value):
+    """Return the text of a cell, cut with an ellipsis at the length Excel accepts.
+
+    Excel counts UTF-16 units, two for the characters outside the basic plane.
+    """
+    text = clean_xml_text(value)
+    encoded = text.encode("utf-16-le")
+    if len(encoded) <= 2 * MAX_XLSX_CELL_LENGTH:
+        return text
+    # a pair of units cut in two is dropped
+    return encoded[: 2 * (MAX_XLSX_CELL_LENGTH - 1)].decode("utf-16-le", errors="ignore") + "\u2026"
 
 
 def _excel_number(value, decimal_separator, thousands_separator):
@@ -458,7 +480,7 @@ class XLSX:
             "refs": [column_ref(index) for index in range(len(self.header))],
             "column_width": column_width,
             "excel_serial": excel_serial,
-            "excel_text": clean_xml_text,
+            "excel_text": excel_text,
             "excel_number": partial(
                 _excel_number,
                 decimal_separator=get_decimal_symbol(self.locale),

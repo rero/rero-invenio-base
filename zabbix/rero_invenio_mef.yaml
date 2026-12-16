@@ -1,0 +1,281 @@
+# SPDX-FileCopyrightText: Fondation RERO+
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+zabbix_export:
+  version: '8.0'
+  template_groups:
+  - uuid: db3cead23448485a8851b27b6f33036c
+    name: hg_invenio
+  templates:
+  - uuid: 5640f0006f36476bbe8bf9eaba9898f2
+    template: RERO Invenio MEF
+    name: RERO Invenio MEF
+    description: 'What only rero-mef has: MEF and entity counts, from its own route /api/monitoring/mef_counts. Link it beside RERO
+      Invenio; {$ADDRESS} and {$ACCESS_TOKEN} as there.'
+    groups:
+    - name: hg_invenio
+    items:
+    - uuid: 9615ce66e86c4e15b06b5257fcf32550
+      name: MEF counts
+      type: HTTP_AGENT
+      key: mef_counts
+      history: 1h
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.body.data.*
+      timeout: 30s
+      url: '{$ADDRESS}{$MEF_COUNTS}'
+      headers:
+      - name: Authorization
+        value: Bearer {$ACCESS_TOKEN}
+      output_format: JSON
+      tags:
+      - tag: Monitoring
+        value: mef
+    discovery_rules:
+    - uuid: 3edaef76e3af43679c40720d7a7462df
+      name: MEF record discovery
+      type: DEPENDENT
+      key: mefrecord
+      lifetime: 1d
+      item_prototypes:
+      - uuid: 2a469d8b2856492daf42c8a40a010eb5
+        # Not `DB changes` nor `DB`, which the widgets of RERO Invenio would count too.
+        name: '{#INDEX} MEF database changes'
+        type: DEPENDENT
+        key: mef_db_changes_[{#INDEX}]
+        history: 90d
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].db
+        - type: TRIM
+          parameters:
+          - '[]'
+        - type: STR_REPLACE
+          parameters:
+          - '-'
+          - _
+        - type: SIMPLE_CHANGE
+        master_item:
+          key: mef_counts
+        tags:
+        - tag: Monitoring
+          value: mef
+      - uuid: 044d202af37d4415abdc6671093c21a6
+        name: '{#INDEX} MEF database'
+        type: DEPENDENT
+        key: mef_db_[{#INDEX}]
+        history: 90d
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].db
+        - type: TRIM
+          parameters:
+          - '[]'
+        - type: STR_REPLACE
+          parameters:
+          - '-'
+          - _
+        master_item:
+          key: mef_counts
+        tags:
+        - tag: Monitoring
+          value: mef
+      - uuid: fbd87a406bad4535b7af82142d4c5b0e
+        name: '{#INDEX} MEF-DB'
+        type: DEPENDENT
+        key: mef_mef_db[{#INDEX}]
+        history: 90d
+        value_type: FLOAT
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')]['mef-db']
+        - type: TRIM
+          parameters:
+          - '[]'
+        master_item:
+          key: mef_counts
+        tags:
+        - tag: Monitoring
+          value: mef
+        trigger_prototypes:
+        - uuid: 7024f61c5e1342bc8d23a900c8d5a6aa
+          expression: min(/RERO Invenio MEF/mef_mef_db[{#INDEX}],60m)>0
+          name: '{#INDEX} mef difference'
+          priority: WARNING
+      - uuid: 8684f87e2fb0484da3a15fabe483a564
+        name: '{#INDEX} MEF'
+        type: DEPENDENT
+        key: mef_mef_[{#INDEX}]
+        history: 90d
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.index=='{#INDEX}')].mef
+        - type: TRIM
+          parameters:
+          - '[]'
+        - type: STR_REPLACE
+          parameters:
+          - '-'
+          - _
+        master_item:
+          key: mef_counts
+        tags:
+        - tag: Monitoring
+          value: mef
+      graph_prototypes:
+      - uuid: 9457ce08824549b5aa5b29aea5554784
+        name: '{#INDEX} MEF counts'
+        width: '500'
+        graph_items:
+        - drawtype: GRADIENT_LINE
+          color: FF0000
+          yaxisside: RIGHT
+          item:
+            host: RERO Invenio MEF
+            key: mef_mef_db[{#INDEX}]
+        - sortorder: '1'
+          drawtype: FILLED_REGION
+          color: FFBF00
+          yaxisside: RIGHT
+          item:
+            host: RERO Invenio MEF
+            key: mef_db_changes_[{#INDEX}]
+        - sortorder: '2'
+          color: 4CAF50
+          item:
+            host: RERO Invenio MEF
+            key: mef_db_[{#INDEX}]
+        - sortorder: '3'
+          color: 0080FF
+          item:
+            host: RERO Invenio MEF
+            key: mef_mef_[{#INDEX}]
+      master_item:
+        key: mef_counts
+      lld_macro_paths:
+      - lld_macro: '{#INDEX}'
+        path: $.index
+    tags:
+    - tag: target
+      value: invenio
+    macros:
+    - macro: '{$ACCESS_TOKEN}'
+      description: Token of a user with the monitoring role.
+    - macro: '{$MEF_COUNTS}'
+      value: /api/monitoring/mef_counts
+      description: MEF counts url path
+    dashboards:
+    - uuid: c8d3444c790347e9af34792e49b47390
+      name: MEF
+      auto_start: 'YES'
+      pages:
+      - name: counts
+        widgets:
+        - type: honeycomb
+          name: MEF ↔ DB difference per type (green = equal)
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 33A02C
+          - type: STRING
+            name: items.0
+            value: '* MEF-DB'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^(\S+) ","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+          - type: STRING
+            name: thresholds.0.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.0.threshold
+            value: '-999999999'
+          - type: STRING
+            name: thresholds.1.color
+            value: 33A02C
+          - type: STRING
+            name: thresholds.1.threshold
+            value: '0'
+          - type: STRING
+            name: thresholds.2.color
+            value: E31A1C
+          - type: STRING
+            name: thresholds.2.threshold
+            value: '1'
+        - type: honeycomb
+          name: Records in DB per type
+          y: '5'
+          width: '72'
+          height: '5'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: '* MEF database'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("^(\S+) ","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: svggraph
+          name: New records in DB, all types, per hour (count growth)
+          y: '10'
+          width: '72'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: changes
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* MEF database changes'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'

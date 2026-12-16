@@ -57,13 +57,8 @@ def run_on_worker(code, fname=None, *args, **kwargs):
         run_on_worker.delay(code, 'reindex', c)
 
     """
-    # compile the code
-    compiled = compile(code, "code", "exec")
-    # execute the compiled code
-    if not fname:
-        return exec(compiled)
     # a single namespace serves as globals and locals, so that a function of
-    # the given code can call the others it defines.
+    # the given code can use its imports and the other functions it defines.
     namespace = {}
-    exec(compiled, namespace)
-    return namespace[fname](*args, **kwargs)
+    exec(compile(code, "code", "exec"), namespace)
+    return namespace[fname](*args, **kwargs) if fname else None

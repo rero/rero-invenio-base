@@ -34,9 +34,29 @@ def _fake_celery(monkeypatch, depths=None, replies=None):
         declared.append((queue_name, passive))
         return SimpleNamespace(message_count=_known(queue_name))
 
+    class Channel:
+        """A channel that the broker closes on the first error."""
+
+        closed = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def queue_declare(self, queue_name, passive=False):
+            if self.closed:
+                raise OSError("channel closed")
+            self.closed = queue_name not in depths
+            return queue_declare(queue_name, passive)
+
+        def queue_purge(self, queue_name):
+            return _known(queue_name)
+
     @contextmanager
     def connection(block=False):
-        yield SimpleNamespace(default_channel=SimpleNamespace(queue_declare=queue_declare, queue_purge=_known))
+        yield SimpleNamespace(default_channel=Channel(), channel=Channel)
 
     inspect = SimpleNamespace(
         **{name: (lambda name=name: replies.get(name)) for name in ("stats", "active", "reserved", "scheduled")}
@@ -107,6 +127,14 @@ def test_queue_list(app, monkeypatch):
     assert re.search(r"w2\s+0\s+0\s+1\n", res.output)
     assert re.search(r"celery\s+3\n", res.output)
     assert re.search(r"indexer\s+\?\n", res.output)
+
+
+def test_queue_list_after_an_unknown_queue(app, monkeypatch):
+    """A queue unknown to the broker does not hide the depth of the next ones."""
+    _fake_celery(monkeypatch, depths={"indexer": 5}, replies={"stats": {"w1": {}}})
+    res = CliRunner().invoke(queue_list, [])
+    assert re.search(r"celery\s+\?\n", res.output)
+    assert re.search(r"indexer\s+5\n", res.output)
 
 
 def test_queue_stats(app, monkeypatch):
