@@ -7,10 +7,12 @@ import json
 import subprocess
 import sys
 from importlib.metadata import entry_points
+from threading import Thread
 from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
+from flask.cli import ScriptInfo
 from invenio_accounts.models import User
 from invenio_oauth2server import config as oauth2server_config
 from invenio_oauth2server.models import Client, Token
@@ -233,6 +235,14 @@ def test_check_license_from_subfolder(tmp_path, monkeypatch):
     assert "../bad.py: Missing license header" in res.output
 
 
+def test_check_license_exclude_from_subfolder(tmp_path, monkeypatch):
+    """--exclude matches repository paths, also from inside the excluded folder."""
+    _git_repo(tmp_path, monkeypatch, {"good.py": HEADER, "data/wiki/page.md": "page\n"})
+    monkeypatch.chdir(tmp_path / "data" / "wiki")
+    res = CliRunner().invoke(check_license, ["-e", "data/wiki/"])
+    assert res.exit_code == 0, res.output
+
+
 def test_check_license_outside_git(tmp_path, monkeypatch):
     """Without a git repository the check stops with an explicit error."""
     monkeypatch.chdir(tmp_path)
@@ -313,6 +323,25 @@ def test_token_create_scopes(oauth2server_app, users):
     assert res.exit_code == 1
     assert "Scope unknown does not exist." in res.output
     assert Token.query.count() == 1
+
+
+def test_token_create_scopes_without_app_context(oauth2server_app, users):
+    """The scopes are validated once the command pushed the app context, as for a plugin command."""
+    results = []
+    # a new thread starts without the app context of the test
+    thread = Thread(
+        target=lambda: results.append(
+            CliRunner().invoke(
+                token_create,
+                ["-n", "monitoring", "-u", "admin@rero.ch", "-s", "unknown"],
+                obj=ScriptInfo(create_app=lambda: oauth2server_app),
+            )
+        )
+    )
+    thread.start()
+    thread.join()
+    assert results[0].exit_code == 1
+    assert "Scope unknown does not exist." in results[0].output
 
 
 def test_token_create_unknown_user(oauth2server_app):
