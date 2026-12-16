@@ -13,6 +13,17 @@ from invenio_search import current_search_client
 from sqlalchemy import text
 
 
+def _safe_url(broker_url):
+    """Remove the credentials of a broker URL, which may list several brokers separated by `;`."""
+    urls = []
+    for url in broker_url.split(";"):
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+        netloc = f"{host}:{parsed.port}" if parsed.port else host
+        urls.append(urlunparse(parsed._replace(netloc=netloc)))
+    return ";".join(urls)
+
+
 @click.command("health")
 @with_appcontext
 def health():
@@ -50,11 +61,7 @@ def health():
         with celery_app.connection() as conn:
             conn.ensure_connection(max_retries=1)
         broker_url = current_app.config.get("BROKER_URL") or current_app.config.get("CELERY_BROKER_URL", "")
-        parsed = urlparse(broker_url)
-        host = parsed.hostname or ""
-        netloc = f"{host}:{parsed.port}" if parsed.port else host
-        safe_url = urlunparse(parsed._replace(netloc=netloc))
-        click.secho(f"{'Broker':<12} {'OK':<7} {safe_url[:60]}", fg="green")
+        click.secho(f"{'Broker':<12} {'OK':<7} {_safe_url(broker_url)[:60]}", fg="green")
     except Exception as err:
         click.secho(f"{'Broker':<12} {'ERROR':<7} {err}", fg="red")
         all_ok = False

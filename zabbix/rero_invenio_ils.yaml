@@ -1,0 +1,1807 @@
+# SPDX-FileCopyrightText: Fondation RERO+
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+zabbix_export:
+  version: '8.0'
+  template_groups:
+  - uuid: db3cead23448485a8851b27b6f33036c
+    name: hg_invenio
+  templates:
+  - uuid: 03b865e901234da3ac07990fbbbc1dc1
+    template: RERO Invenio ILS
+    name: RERO Invenio ILS
+    description: 'What only rero-ils has: scheduler, notifications, entities synchronisation, API harvesting and deletions, read from
+      the recorded events of rero-invenio-base. Link it beside RERO Invenio; {$ADDRESS} and {$ACCESS_TOKEN} as there.'
+    groups:
+    - name: hg_invenio
+    items:
+    - uuid: 7ffa118f46bb4fb8a0ff55d39d853499
+      name: delete drafts
+      type: DEPENDENT
+      key: delete_drafts
+      history: 90d
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.delete_drafts.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: drafts
+    - uuid: 999fa4d8980046f9913dc309a9defe15
+      name: delete drafts unixtime
+      type: DEPENDENT
+      key: delete_drafts_unixtime
+      history: 90d
+      value_type: FLOAT
+      units: unixtime
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.delete_drafts.unixtime
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: drafts
+    - uuid: d0138945d28949fca025d82b4bf00093
+      name: delete orphan harvested
+      type: DEPENDENT
+      key: delete_orphan_harvested
+      history: 90d
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.delete_orphan_harvested.deleted
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: orphan
+    - uuid: 57730c1a84eb4a81bd9ce7dc56176a61
+      name: delete orphan harvested unixtime
+      type: DEPENDENT
+      key: delete_orphan_harvested_unixtime
+      history: 90d
+      value_type: FLOAT
+      units: unixtime
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.delete_orphan_harvested.unixtime
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: orphan
+    - uuid: 753087d83d85403b8ac9a7949956f2b7
+      name: scheduler
+      type: DEPENDENT
+      key: scheduler
+      history: 90d
+      value_type: FLOAT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.scheduler.unixtime
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: scheduler
+      triggers:
+      - uuid: f426485a1df84d81a3c87f2855d1cf2c
+        expression: (last(/RERO Invenio ILS/scheduler,#1)<>last(/RERO Invenio ILS/scheduler,#2))=0
+        name: scheduler
+        priority: WARNING
+        description: No scheduler timestamp change.
+      - uuid: 8f27f2b4b4424a54a394287f81edd86f
+        expression: nodata(/RERO Invenio ILS/scheduler,1200)=1
+        name: scheduler not running
+        priority: WARNING
+        description: No scheduler timestamp data.
+    - uuid: 98b60c398a66412581a2d6e0ce1c3d1c
+      name: sync_entities doc updated
+      type: DEPENDENT
+      key: sync_entities-doc_updated
+      history: 90d
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sync_entities.n_doc_updated
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: sync_agents
+    - uuid: cc871e5a6cef4056bd26331b1929f041
+      name: sync_entities errors
+      type: DEPENDENT
+      key: sync_entities-errors
+      history: 90d
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sync_entities.errors.length()
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: sync_agents
+      triggers:
+      - uuid: e19aabccbf54469f9009ff937b620072
+        expression: last(/RERO Invenio ILS/sync_entities-errors)>0
+        name: sync_entities-errors
+        priority: WARNING
+        description: The last synchronisation of the entities with MEF had errors.
+        manual_close: 'YES'
+    - uuid: ac1872b65b114c108c055f83a644a4eb
+      name: sync_entities mef updated
+      type: DEPENDENT
+      key: sync_entities-mef_updated
+      history: 90d
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sync_entities.n_mef_updated
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: sync_agents
+    - uuid: 0e3222fbc98240f6b421b9e2bcd23017
+      name: sync_entities start_timestamp
+      type: DEPENDENT
+      key: sync_entities-start_timestamp
+      history: 90d
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sync_entities.start_timestamp
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: sync_agents
+    - uuid: d544d2ac4cc6425a8e65908053982f7c
+      name: sync_entities unixtime
+      type: DEPENDENT
+      key: sync_entities-unixtime
+      history: 90d
+      value_type: FLOAT
+      units: unixtime
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.sync_entities.unixtime
+      master_item:
+        key: time_stamp
+      tags:
+      - tag: Timestamp
+        value: sync_agents
+    - uuid: 1506c0273fa34905b3ab7ac499b76a39
+      name: TIMESTAMP
+      type: HTTP_AGENT
+      key: time_stamp
+      delay: 2m
+      history: 1h
+      value_type: TEXT
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.body.data
+      timeout: 15s
+      url: '{$ADDRESS}{$TIME_STAMPS}'
+      headers:
+      - name: Authorization
+        value: Bearer {$ACCESS_TOKEN}
+      output_format: JSON
+      tags:
+      - tag: Monitoring
+        value: timestamp
+    - uuid: 3bef7112f71143a4a1888c20633cd155
+      name: documents indices total count
+      type: CALCULATED
+      key: indices_count[documents]
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^documents-.*v[0-9]+[.]')]['docs.count'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: e0c3d2e3142f4a84bfea1c502f53bc2a
+      name: notifications indices total count
+      type: CALCULATED
+      key: indices_count[notifications]
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^notifications-.*v[0-9]+[.]')]['docs.count'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: de0977e5ab8941858ae2c6cc71468bf3
+      name: loans indices total count
+      type: CALCULATED
+      key: indices_count[loans]
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^loans-.*v[0-9]+[.]')]['docs.count'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: 705f1d9b12224e5cb256e16d13db8dac
+      name: items indices total count
+      type: CALCULATED
+      key: indices_count[items]
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^items-.*v[0-9]+[.]')]['docs.count'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: bdac31d2addf499c958ac73c032a76a5
+      name: holdings indices total count
+      type: CALCULATED
+      key: indices_count[holdings]
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^holdings-.*v[0-9]+[.]')]['docs.count'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: 44af50f7d94e43b2a1ef2516fe1eb003
+      name: local_fields indices total count
+      type: CALCULATED
+      key: indices_count[local_fields]
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^local_fields-.*v[0-9]+[.]')]['docs.count'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: 382dbe03a0f7403f9add57cd08d39ccd
+      name: all indices total count
+      type: CALCULATED
+      key: indices_count[all]
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^[^.].*-v[0-9]+[.]')]['docs.count'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: 559ae155901240968d7216187c37e934
+      name: documents indices total size
+      type: CALCULATED
+      key: indices_size[documents]
+      units: bytes
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^documents-.*v[0-9]+[.]')]['store.size'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: c92838a46e6745948f27a2a111f6a84b
+      name: notifications indices total size
+      type: CALCULATED
+      key: indices_size[notifications]
+      units: bytes
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^notifications-.*v[0-9]+[.]')]['store.size'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: fdfb3a0cabe34f73b1c3de76fb34bf65
+      name: loans indices total size
+      type: CALCULATED
+      key: indices_size[loans]
+      units: bytes
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^loans-.*v[0-9]+[.]')]['store.size'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: 11fe0a659b254df0a012f445f7b3caec
+      name: items indices total size
+      type: CALCULATED
+      key: indices_size[items]
+      units: bytes
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^items-.*v[0-9]+[.]')]['store.size'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: c0c64fb2f13143e58bd735ca7dcc0ee7
+      name: holdings indices total size
+      type: CALCULATED
+      key: indices_size[holdings]
+      units: bytes
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^holdings-.*v[0-9]+[.]')]['store.size'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: 7f88323e67764f7fa200642d1d280a87
+      name: local_fields indices total size
+      type: CALCULATED
+      key: indices_size[local_fields]
+      units: bytes
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^local_fields-.*v[0-9]+[.]')]['store.size'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    - uuid: 88591315047247f3bd4f655a8e35b576
+      name: all indices total size
+      type: CALCULATED
+      key: indices_size[all]
+      units: bytes
+      params: jsonpath(last(//search_indices),"$[?(@.status == 'open' && @.index =~ '^[^.].*-v[0-9]+[.]')]['store.size'].sum()")
+      tags:
+      - tag: Monitoring
+        value: search
+    discovery_rules:
+    - uuid: 800edca8ace34c5ab830d016c7d87352
+      name: api_harvester
+      type: DEPENDENT
+      key: api_harvester
+      lifetime: 1d
+      item_prototypes:
+      - uuid: 8884df0cf1c84c4bbcbbbf7aa0e53f8b
+        name: '{#NAME}: apih count'
+        type: DEPENDENT
+        key: apih_count_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.api_harvester.["{#NAME}"].["count"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: api_harvester
+      - uuid: 53bb9bc9f9d94801aca992c8d10c8599
+        name: '{#NAME}: apih delete'
+        type: DEPENDENT
+        key: apih_delete_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.api_harvester.["{#NAME}"].["delete"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: api_harvester
+      - uuid: 3b38737f8b534e6aa4062bf1a55e61b2
+        name: '{#NAME}: apih new'
+        type: DEPENDENT
+        key: apih_new_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.api_harvester.["{#NAME}"].["new"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: api_harvester
+      - uuid: b9c333fbea4e4954bcd1d5351427984d
+        name: '{#NAME}: apih totoal'
+        type: DEPENDENT
+        key: apih_total_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.api_harvester.["{#NAME}"].["totoal"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: api_harvester
+      - uuid: d33b263c8db54a85ab91f1c645719e01
+        name: '{#NAME}: apih update'
+        type: DEPENDENT
+        key: apih_update_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.api_harvester.["{#NAME}"].["update"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: api_harvester
+      graph_prototypes:
+      - uuid: dd1b1d261f93487e9eb8daabdf91937e
+        name: '{#NAME}'
+        graph_items:
+        - color: 1A7C11
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: apih_count_[{#NAME}]
+        - sortorder: '1'
+          color: '274482'
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: apih_delete_[{#NAME}]
+        - sortorder: '2'
+          color: F63100
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: apih_new_[{#NAME}]
+        - sortorder: '3'
+          color: 2774A4
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: apih_total_[{#NAME}]
+        - sortorder: '4'
+          color: A54F10
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: apih_update_[{#NAME}]
+      master_item:
+        key: time_stamp
+      lld_macro_paths:
+      - lld_macro: '{#NAME}'
+        path: $.name
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.api_harvester.*
+    - uuid: 04f02d50dd6648be91174f0e30176ce5
+      name: notification dispatch
+      type: DEPENDENT
+      key: notification_dispatch
+      lifetime: 1d
+      item_prototypes:
+      - uuid: a8d1e025283349fd888327972f954f8b
+        name: '{#NAME}: errors'
+        type: DEPENDENT
+        key: errors_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.["{#NAME}"].["errors"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: notification
+        trigger_prototypes:
+        - uuid: ba23aff1a06646b7975c4293d0009938
+          expression: last(/RERO Invenio ILS/errors_[{#NAME}])>0
+          name: '{#NAME}'
+          priority: AVERAGE
+          tags:
+          - tag: Timestamp
+            value: notification
+      - uuid: 9c46cdfa884c4338bdfc0de4b3fb0623
+        name: '{#NAME}: not_sent'
+        type: DEPENDENT
+        key: not_sent_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.["{#NAME}"].["not_sent"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: notification
+      - uuid: 32e23e8868b544d49101bbfa370f1b77
+        name: '{#NAME}: processed'
+        type: DEPENDENT
+        key: processed_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.["{#NAME}"].["processed"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: notification
+      - uuid: 67e1edab5cf4451991f8c137a951177b
+        name: '{#NAME}: sent'
+        type: DEPENDENT
+        key: sent_[{#NAME}]
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.["{#NAME}"].["sent"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: notification
+      - uuid: 9457d89f24bb4ce58b59fef44d107f6c
+        name: '{#NAME}: unixtime'
+        type: DEPENDENT
+        key: unixtime_[{#NAME}]
+        value_type: FLOAT
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.["{#NAME}"].["unixtime"]
+        - type: TRIM
+          parameters:
+          - '["]'
+        master_item:
+          key: time_stamp
+        tags:
+        - tag: Timestamp
+          value: notification
+      graph_prototypes:
+      - uuid: 5d22cf20a1ce4bb188be768f4994d20a
+        name: notification {#NAME}
+        graph_items:
+        - color: FF0000
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: errors_[{#NAME}]
+        - sortorder: '1'
+          color: BF00FF
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: not_sent_[{#NAME}]
+        - sortorder: '2'
+          color: 81C784
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: processed_[{#NAME}]
+        - sortorder: '3'
+          color: 2774A4
+          calc_fnc: ALL
+          item:
+            host: RERO Invenio ILS
+            key: sent_[{#NAME}]
+      master_item:
+        key: time_stamp
+      lld_macro_paths:
+      - lld_macro: '{#NAME}'
+        path: $.name
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.[?(@.name =~ "^notification-dispatch")]
+      - type: STR_REPLACE
+        parameters:
+        - '-'
+        - _
+    tags:
+    - tag: Monitoring
+      value: timestamp
+    - tag: target
+      value: invenio
+    macros:
+    - macro: '{$ACCESS_TOKEN}'
+      description: Token of a user with the monitoring role.
+    - macro: '{$TIME_STAMPS}'
+      value: /api/monitoring/timestamps
+      description: Timestamps
+    dashboards:
+    - uuid: ead58ffc8a2845058a97013a3b310f7b
+      name: ILS
+      auto_start: 'YES'
+      pages:
+      - name: Notifications
+        widgets:
+        - type: svggraph
+          name: Notifications sent per type
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'notification*: sent'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Notifications not sent per type
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'notification*: not_sent'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: honeycomb
+          name: Last run per notification type
+          y: '10'
+          width: '72'
+          height: '4'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: 'notification*: unixtime'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("notification_?(.*): .*","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+        - type: svggraph
+          name: Notifications processed per type
+          x: '36'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'notification*: processed'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: svggraph
+          name: Notification errors per type
+          x: '36'
+          y: '5'
+          width: '36'
+          height: '5'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: 'notification*: errors'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '5'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+      - name: Sync entities
+        widgets:
+        - type: item
+          name: Last sync start
+          width: '36'
+          fields:
+          - type: ITEM
+            name: itemid
+            value:
+              host: RERO Invenio ILS
+              key: sync_entities-start_timestamp
+          - type: INTEGER
+            name: show
+            value: '1'
+          - type: INTEGER
+            name: show
+            value: '2'
+        - type: svggraph
+          name: Sync entities (documents updated, MEF updated, errors)
+          y: '2'
+          width: '72'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: documents
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: sync_entities doc updated
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: MEF
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: sync_entities mef updated
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '1'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.2.data_set_label
+            value: errors
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: sync_entities errors
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: item
+          name: Last sync run
+          x: '36'
+          width: '36'
+          fields:
+          - type: ITEM
+            name: itemid
+            value:
+              host: RERO Invenio ILS
+              key: sync_entities-unixtime
+          - type: INTEGER
+            name: show
+            value: '1'
+          - type: INTEGER
+            name: show
+            value: '2'
+      - name: Delete
+        widgets:
+        - type: item
+          name: Last drafts deletion
+          width: '37'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: RERO Invenio ILS
+              key: delete_drafts_unixtime
+          - type: INTEGER
+            name: show.0
+            value: '1'
+          - type: INTEGER
+            name: show.1
+            value: '2'
+          - type: INTEGER
+            name: show.2
+            value: '4'
+        - type: svggraph
+          name: Deleted (orphan harvested, drafts)
+          y: '2'
+          width: '72'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: orphan harvested
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: delete orphan harvested
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: drafts
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: delete drafts
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: item
+          name: Last orphan deletion
+          x: '37'
+          width: '35'
+          fields:
+          - type: ITEM
+            name: itemid.0
+            value:
+              host: RERO Invenio ILS
+              key: delete_orphan_harvested_unixtime
+          - type: INTEGER
+            name: show.0
+            value: '1'
+          - type: INTEGER
+            name: show.1
+            value: '2'
+          - type: INTEGER
+            name: show.2
+            value: '4'
+      - name: API harvesting
+        widgets:
+        - type: svggraph
+          name: API harvesting per run (delete, update, new; all sources)
+          width: '72'
+          height: '6'
+          fields:
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: delete
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: '* apih delete'
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: update
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: '* apih update'
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '0'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.2.data_set_label
+            value: new
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: '* apih new'
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '1'
+          - type: INTEGER
+            name: show_problems
+            value: '1'
+        - type: honeycomb
+          name: Records per harvesting source (count)
+          y: '6'
+          width: '72'
+          height: '4'
+          fields:
+          - type: STRING
+            name: bg_color
+            value: 4A90D9
+          - type: STRING
+            name: items.0
+            value: '* apih count'
+          - type: STRING
+            name: primary_label
+            value: '{{ITEM.NAME}.regsub("(.*): apih.*","\1")}'
+          - type: INTEGER
+            name: secondary_label_decimal_places
+            value: '0'
+      - name: Records and indices
+        widgets:
+        - type: svggraph
+          name: New records in DB per record type, per hour (count growth; edits not counted)
+          width: '72'
+          height: '7'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '1'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: notifications (right axis)
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: notifications DB changes
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: loans
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: loans DB changes
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.2.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.2.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '0'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.2.data_set_label
+            value: items
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: items DB changes
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: INTEGER
+            name: ds.3.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.3.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.3.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.3.axisy
+            value: '0'
+          - type: STRING
+            name: ds.3.color
+            value: FF7F00
+          - type: INTEGER
+            name: ds.3.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.3.data_set_label
+            value: holdings
+          - type: INTEGER
+            name: ds.3.fill
+            value: '0'
+          - type: STRING
+            name: ds.3.items.0
+            value: holdings DB changes
+          - type: INTEGER
+            name: ds.3.width
+            value: '2'
+          - type: INTEGER
+            name: ds.4.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.4.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.4.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.4.axisy
+            value: '0'
+          - type: STRING
+            name: ds.4.color
+            value: 6A3D9A
+          - type: INTEGER
+            name: ds.4.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.4.data_set_label
+            value: patron_transaction_events
+          - type: INTEGER
+            name: ds.4.fill
+            value: '0'
+          - type: STRING
+            name: ds.4.items.0
+            value: patron_transaction_events DB changes
+          - type: INTEGER
+            name: ds.4.width
+            value: '2'
+          - type: INTEGER
+            name: ds.5.aggregate_function
+            value: '5'
+          - type: INTEGER
+            name: ds.5.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.5.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.5.axisy
+            value: '0'
+          - type: STRING
+            name: ds.5.color
+            value: B15928
+          - type: INTEGER
+            name: ds.5.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.5.data_set_label
+            value: documents
+          - type: INTEGER
+            name: ds.5.fill
+            value: '0'
+          - type: STRING
+            name: ds.5.items.0
+            value: documents DB changes
+          - type: INTEGER
+            name: ds.5.width
+            value: '2'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '3'
+          - type: INTEGER
+            name: legend_lines
+            value: '4'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+          - type: INTEGER
+            name: show_problems
+            value: '0'
+        - type: svggraph
+          name: Documents per index family (total on right axis)
+          y: '7'
+          width: '36'
+          height: '7'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: documents
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: documents indices total count
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: notifications
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: notifications indices total count
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.2.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.2.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '0'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.2.data_set_label
+            value: loans
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: loans indices total count
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: INTEGER
+            name: ds.3.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.3.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.3.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.3.axisy
+            value: '0'
+          - type: STRING
+            name: ds.3.color
+            value: FF7F00
+          - type: INTEGER
+            name: ds.3.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.3.data_set_label
+            value: items
+          - type: INTEGER
+            name: ds.3.fill
+            value: '0'
+          - type: STRING
+            name: ds.3.items.0
+            value: items indices total count
+          - type: INTEGER
+            name: ds.3.width
+            value: '2'
+          - type: INTEGER
+            name: ds.4.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.4.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.4.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.4.axisy
+            value: '0'
+          - type: STRING
+            name: ds.4.color
+            value: 6A3D9A
+          - type: INTEGER
+            name: ds.4.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.4.data_set_label
+            value: holdings
+          - type: INTEGER
+            name: ds.4.fill
+            value: '0'
+          - type: STRING
+            name: ds.4.items.0
+            value: holdings indices total count
+          - type: INTEGER
+            name: ds.4.width
+            value: '2'
+          - type: INTEGER
+            name: ds.5.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.5.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.5.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.5.axisy
+            value: '0'
+          - type: STRING
+            name: ds.5.color
+            value: B15928
+          - type: INTEGER
+            name: ds.5.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.5.data_set_label
+            value: local_fields
+          - type: INTEGER
+            name: ds.5.fill
+            value: '0'
+          - type: STRING
+            name: ds.5.items.0
+            value: local_fields indices total count
+          - type: INTEGER
+            name: ds.5.width
+            value: '2'
+          - type: INTEGER
+            name: ds.6.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.6.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.6.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.6.axisy
+            value: '1'
+          - type: STRING
+            name: ds.6.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.6.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.6.data_set_label
+            value: all indices (total, right axis)
+          - type: INTEGER
+            name: ds.6.fill
+            value: '0'
+          - type: STRING
+            name: ds.6.items.0
+            value: all indices total count
+          - type: INTEGER
+            name: ds.6.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '2'
+          - type: INTEGER
+            name: legend_lines
+            value: '7'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+        - type: svggraph
+          name: Index size per family (total on right axis)
+          x: '36'
+          y: '7'
+          width: '36'
+          height: '7'
+          fields:
+          - type: INTEGER
+            name: ds.0.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.0.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.0.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.0.axisy
+            value: '0'
+          - type: STRING
+            name: ds.0.color
+            value: 1F78B4
+          - type: INTEGER
+            name: ds.0.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.0.data_set_label
+            value: documents
+          - type: INTEGER
+            name: ds.0.fill
+            value: '0'
+          - type: STRING
+            name: ds.0.items.0
+            value: documents indices total size
+          - type: INTEGER
+            name: ds.0.width
+            value: '2'
+          - type: INTEGER
+            name: ds.1.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.1.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.1.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.1.axisy
+            value: '0'
+          - type: STRING
+            name: ds.1.color
+            value: E31A1C
+          - type: INTEGER
+            name: ds.1.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.1.data_set_label
+            value: notifications
+          - type: INTEGER
+            name: ds.1.fill
+            value: '0'
+          - type: STRING
+            name: ds.1.items.0
+            value: notifications indices total size
+          - type: INTEGER
+            name: ds.1.width
+            value: '2'
+          - type: INTEGER
+            name: ds.2.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.2.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.2.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.2.axisy
+            value: '0'
+          - type: STRING
+            name: ds.2.color
+            value: 33A02C
+          - type: INTEGER
+            name: ds.2.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.2.data_set_label
+            value: loans
+          - type: INTEGER
+            name: ds.2.fill
+            value: '0'
+          - type: STRING
+            name: ds.2.items.0
+            value: loans indices total size
+          - type: INTEGER
+            name: ds.2.width
+            value: '2'
+          - type: INTEGER
+            name: ds.3.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.3.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.3.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.3.axisy
+            value: '0'
+          - type: STRING
+            name: ds.3.color
+            value: FF7F00
+          - type: INTEGER
+            name: ds.3.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.3.data_set_label
+            value: items
+          - type: INTEGER
+            name: ds.3.fill
+            value: '0'
+          - type: STRING
+            name: ds.3.items.0
+            value: items indices total size
+          - type: INTEGER
+            name: ds.3.width
+            value: '2'
+          - type: INTEGER
+            name: ds.4.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.4.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.4.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.4.axisy
+            value: '0'
+          - type: STRING
+            name: ds.4.color
+            value: 6A3D9A
+          - type: INTEGER
+            name: ds.4.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.4.data_set_label
+            value: holdings
+          - type: INTEGER
+            name: ds.4.fill
+            value: '0'
+          - type: STRING
+            name: ds.4.items.0
+            value: holdings indices total size
+          - type: INTEGER
+            name: ds.4.width
+            value: '2'
+          - type: INTEGER
+            name: ds.5.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.5.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.5.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.5.axisy
+            value: '0'
+          - type: STRING
+            name: ds.5.color
+            value: B15928
+          - type: INTEGER
+            name: ds.5.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.5.data_set_label
+            value: local_fields
+          - type: INTEGER
+            name: ds.5.fill
+            value: '0'
+          - type: STRING
+            name: ds.5.items.0
+            value: local_fields indices total size
+          - type: INTEGER
+            name: ds.5.width
+            value: '2'
+          - type: INTEGER
+            name: ds.6.aggregate_function
+            value: '3'
+          - type: INTEGER
+            name: ds.6.aggregate_grouping
+            value: '1'
+          - type: STRING
+            name: ds.6.aggregate_interval
+            value: 1h
+          - type: INTEGER
+            name: ds.6.axisy
+            value: '1'
+          - type: STRING
+            name: ds.6.color
+            value: '000000'
+          - type: INTEGER
+            name: ds.6.dataset_type
+            value: '1'
+          - type: STRING
+            name: ds.6.data_set_label
+            value: all indices (total, right axis)
+          - type: INTEGER
+            name: ds.6.fill
+            value: '0'
+          - type: STRING
+            name: ds.6.items.0
+            value: all indices total size
+          - type: INTEGER
+            name: ds.6.width
+            value: '3'
+          - type: STRING
+            name: lefty_min
+            value: '0'
+          - type: INTEGER
+            name: legend_columns
+            value: '2'
+          - type: INTEGER
+            name: legend_lines
+            value: '7'
+          - type: INTEGER
+            name: legend_statistic
+            value: '0'
+          - type: INTEGER
+            name: righty
+            value: '1'
+          - type: STRING
+            name: righty_min
+            value: '0'
+  graphs:
+  - uuid: 57d660a020634dbeb89af02f0b0824fb
+    name: delete
+    ymin_type_1: FIXED
+    graph_items:
+    - color: 0080FF
+      calc_fnc: ALL
+      item:
+        host: RERO Invenio ILS
+        key: delete_orphan_harvested
+    - sortorder: '1'
+      color: '274482'
+      calc_fnc: ALL
+      item:
+        host: RERO Invenio ILS
+        key: delete_drafts
+  - uuid: fd54aa859b5348b593cfc4e57dfb0e17
+    name: sync_entities
+    graph_items:
+    - drawtype: FILLED_REGION
+      color: FF0000
+      calc_fnc: MAX
+      item:
+        host: RERO Invenio ILS
+        key: sync_entities-errors
+    - sortorder: '1'
+      drawtype: BOLD_LINE
+      color: 66BB6A
+      yaxisside: RIGHT
+      calc_fnc: MAX
+      item:
+        host: RERO Invenio ILS
+        key: sync_entities-doc_updated
+    - sortorder: '2'
+      drawtype: BOLD_LINE
+      color: 0080FF
+      yaxisside: RIGHT
+      calc_fnc: MAX
+      item:
+        host: RERO Invenio ILS
+        key: sync_entities-mef_updated
