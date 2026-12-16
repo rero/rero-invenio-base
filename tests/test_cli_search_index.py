@@ -232,6 +232,37 @@ def test_cli_search_move_index_fast_copy(app, search_runner, new_index_name1, ne
     assert list(current_search_client.indices.get_alias(name="test-alias")) == [new_index_name2]
 
 
+def test_cli_search_move_index_replicas_not_ready(app, search_runner, monkeypatch, new_index_name1, new_index_name2):
+    """Replicas still missing when the wait is over are reported, and the alias moves to the complete index."""
+    current_search_client.indices.create(index=new_index_name1, body={})
+    current_search_client.indices.put_alias(index=new_index_name1, name="test-alias")
+    health = current_search_client.cluster.health
+
+    def short_wait_for_green(**kwargs):
+        # the replica has no second node to go to: the server answers 408
+        if "wait_for_status" in kwargs:
+            kwargs |= {"wait_for_status": "green", "params": {"timeout": "1ms"}}
+        return health(**kwargs)
+
+    monkeypatch.setattr(current_search_client.cluster, "health", short_wait_for_green)
+    res = search_runner.invoke(move_index, ["records", new_index_name1, new_index_name2, "--no-templates"], obj=app)
+    assert res.exit_code == 0, res.output
+    assert "still yellow after 1h" in res.output
+    assert list(current_search_client.indices.get_alias(name="test-alias")) == [new_index_name2]
+
+
+def test_cli_search_move_index_not_waiting(app, search_runner, new_index_name1, new_index_name2):
+    """--interval 0 does not wait for the copy, so the alias must stay on the complete index."""
+    current_search_client.indices.create(index=new_index_name1, body={})
+    current_search_client.indices.put_alias(index=new_index_name1, name="test-alias")
+    res = search_runner.invoke(
+        move_index, ["records", new_index_name1, new_index_name2, "--no-templates", "--interval", "0"], obj=app
+    )
+    assert res.exit_code == 0, res.output
+    assert f"index switch {new_index_name1} {new_index_name2}" in res.output
+    assert list(current_search_client.indices.get_alias(name="test-alias")) == [new_index_name1]
+
+
 # Integration tests using real OpenSearch instance
 
 

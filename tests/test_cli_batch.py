@@ -42,6 +42,34 @@ def invoke_batch(app, tmp_path, content, options=None):
         """Fail, standing in for a command of the instance that raises."""
         raise RuntimeError("boom")
 
+    @cli.command("leave")
+    @click.argument("code", type=int)
+    @click.pass_context
+    def leave(ctx, code):
+        """Exit through the click context, standing in for a command that reports its failure so."""
+        ctx.exit(code)
+
+    @cli.command("number")
+    def number():
+        """Return a number, which is a result and not an exit code."""
+        return 3
+
+    @cli.command("interrupt")
+    @click.option("--prompt", is_flag=True)
+    def interrupt(prompt):
+        """Receive Ctrl-C while running, or at a prompt."""
+        try:
+            raise KeyboardInterrupt
+        except KeyboardInterrupt:
+            if prompt:
+                raise click.Abort from None
+            raise
+
+    @cli.command("decline")
+    def decline():
+        """Stop on a declined confirmation."""
+        raise click.Abort
+
     infile = tmp_path / "commands.batch"
     infile.write_text(content)
     args = ["batch", *(options or []), str(infile)]
@@ -124,3 +152,27 @@ def test_batch_without_refresh(app, tmp_path):
     assert res.exit_code == 0
     assert "probe second" in res.output
     assert "[batch] reset total:" in res.output
+
+
+def test_batch_exit_codes(app, tmp_path):
+    """Test that a command failing through its context fails, unlike an exit 0 or a returned number."""
+    res = invoke_batch(app, tmp_path, "leave 0\nnumber\nleave 4\nprobe last\n")
+    assert res.exit_code == 1
+    assert "[batch:3] failed: 4" in res.output
+    assert "batch failed on line(s): 3" in res.output
+    assert "probe last" not in res.output
+
+
+@pytest.mark.parametrize("command", ["interrupt", "interrupt --prompt"])
+def test_batch_interrupt(app, tmp_path, command):
+    """Test that Ctrl-C stops the whole batch, even with --continue-on-error."""
+    res = invoke_batch(app, tmp_path, f"{command}\nprobe second\n", options=["--continue-on-error"])
+    assert res.exit_code == 1
+    assert "probe second" not in res.output
+
+
+def test_batch_declined_confirmation(app, tmp_path):
+    """Test that a declined confirmation fails its command only."""
+    res = invoke_batch(app, tmp_path, "decline\nprobe second\n", options=["--continue-on-error"])
+    assert "[batch:1] failed: aborted" in res.output
+    assert "probe second" in res.output

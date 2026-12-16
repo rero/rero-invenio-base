@@ -44,7 +44,16 @@ def run_command(root, root_ctx, args):
     :returns: None on success, the failure reason otherwise.
     """
     try:
-        root.main(args=args, prog_name="invenio", standalone_mode=False, obj=root_ctx.obj)
+        # not `root.main`, which returns the code of `ctx.exit` like any result of a command
+        with root.make_context("invenio", list(args), obj=root_ctx.obj) as ctx:
+            root.invoke(ctx)
+    except click.exceptions.Exit as error:
+        return error.exit_code or None
+    except click.Abort as error:
+        # a declined confirmation fails its command only, Ctrl-C at a prompt stops the batch
+        if isinstance(error.__context__, KeyboardInterrupt):
+            raise
+        return "aborted"
     except SystemExit as error:
         # several commands report failure with a bare `sys.exit`, which would
         # otherwise take down the whole batch. A zero code means success.

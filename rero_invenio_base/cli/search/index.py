@@ -172,9 +172,9 @@ def _fast_copy(index, enabled):
     data_nodes = current_search_client.cluster.health(index=index)["number_of_data_nodes"]
     status = "green" if int(replicas) < data_nodes else "yellow"
     click.secho(f"{index}: settings restored, waiting for {status}.", fg="yellow")
-    # the server waits up to 1h, the client a bit longer to get its answer
+    # the server waits up to 1h, the client a bit longer to get its answer, a 408 when the time is over
     health = current_search_client.cluster.health(
-        index=index, wait_for_status=status, params={"timeout": "1h"}, request_timeout=3660
+        index=index, wait_for_status=status, params={"timeout": "1h"}, request_timeout=3660, ignore=408
     )
     if health.get("timed_out"):
         click.secho(f"{index}: still {health.get('status')} after 1h, the replicas are being copied.", fg="red")
@@ -383,7 +383,7 @@ def move_index(resource, old, new, templates, verbose, interval, fast):
     :param new: full name of the fresh created index
     :param verbose: display additional message.
     :param templates: update also the Search templates.
-    :param interval: seconds between reindex task polls (0 = fire and forget).
+    :param interval: seconds between reindex task polls (0 = do not wait, nor switch the aliases).
     :param fast: disable refreshes and replicas of the new index during the copy.
     """
     _, f_mapping = _resource_mapping(resource)
@@ -398,6 +398,12 @@ def move_index(resource, old, new, templates, verbose, interval, fast):
     with _fast_copy(new, fast and interval > 0):
         if not _do_reindex(old, new, interval, verbose):
             sys.exit(2)
+
+    if interval <= 0:
+        # the copy has only just started: the alias would publish a partial index
+        click.secho(f"Not waiting for the task: the alias stays on '{old}'.", fg="yellow")
+        click.secho(f"Once the task is completed: index switch {old} {new}", fg="yellow")
+        return
 
     try:
         _switch_aliases(old, new)

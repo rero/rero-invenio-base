@@ -162,6 +162,7 @@ def create_snapshot(repository, name, indices, global_state, wait):
     """Create a snapshot of all indices of this instance.
 
     Aborts when the pattern matches nothing, rather than writing an empty snapshot.
+    With --wait, exits 1 when the snapshot is partial or failed.
     """
     indices = indices or _instance_indices()
     found = sorted(idx["index"] for idx in current_search_client.cat.indices(index=indices, h="index", format="json"))
@@ -188,6 +189,9 @@ def create_snapshot(repository, name, indices, global_state, wait):
             click.echo(f"State:     {state}")
             click.echo(f"Duration:  {duration:.1f}s")
             click.echo(f"Shards:    {shards_str}")
+            # a partial or failed snapshot is a normal answer, not an exception
+            if state != "SUCCESS":
+                sys.exit(1)
         else:
             _print_response(res)
             click.secho(f"Snapshot '{name}' started. Follow it with: snapshot list {repository} -n {name}", fg="green")

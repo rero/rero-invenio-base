@@ -270,6 +270,33 @@ def test_xlsx_rejects_invalid_worksheet_names(worksheet_name):
         converter(iter(['"number"\r\n']))
 
 
+def test_xlsx_writes_early_dates_as_text():
+    """Test that the dates Excel cannot show keep their text."""
+    rows = _inspect_xlsx(_xlsx_bytes('"date"\r\n"1850-05-01"\r\n"1900-02-28"\r\n"1900-03-01"\r\n'))["rows"]
+    assert [(row[0]["type"], row[0]["value"]) for row in rows[1:]] == [
+        ("s", "1850-05-01"),
+        ("s", "1900-02-28"),
+        ("d", "61"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("a" * 32_767, "a" * 32_767),
+        ("a" * 32_768, "a" * 32_766 + "\u2026"),
+        # two UTF-16 units each, never cut in two
+        ("\U0001f600" * 20_000, "\U0001f600" * 16_383 + "\u2026"),
+        ("a" + "\U0001f600" * 20_000, "a" + "\U0001f600" * 16_382 + "\u2026"),
+    ],
+    ids=["limit", "longer", "pairs", "cut-pair"],
+)
+def test_xlsx_cuts_long_texts(value, expected):
+    """Test that no cell exceeds the length Excel accepts."""
+    rows = _inspect_xlsx(_xlsx_bytes(f'"text"\r\n"{value}"\r\n'))["rows"]
+    assert rows[1][0]["value"] == expected
+
+
 def test_xlsx_rejects_too_many_columns(monkeypatch):
     """Test the worksheet column limit is validated from the CSV header."""
     monkeypatch.setattr(xlsx, "MAX_XLSX_COLUMNS", 2)
