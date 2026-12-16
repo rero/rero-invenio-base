@@ -156,12 +156,14 @@ def check_license(excluded, verbose):
     """
     click.secho("Testing SPDX license headers.", fg="green")
     try:
-        tracked_files = subprocess.check_output(["git", "ls-files", "-z", "--", ":/"], text=True).split("\0")
+        # repository-relative names, so that the exclusions match from any folder
+        root = subprocess.check_output(["git", "rev-parse", "--show-cdup"], text=True).strip()
+        names = subprocess.check_output(["git", "ls-files", "-z", "--full-name", "--", ":/"], text=True)
     except (OSError, subprocess.CalledProcessError) as error:
         raise click.ClickException("git is required and must run in a git repository.") from error
     excluded = SPDX_EXCLUDED_PATHS + excluded
     error_cnt = 0
-    for file_name in tracked_files:
+    for file_name in (root + name for name in names.split("\0") if name):
         if not os.path.isfile(file_name) or not needs_spdx_header(file_name, excluded):
             continue
         if has_spdx_header(file_name):
@@ -216,18 +218,10 @@ def create_personal(name, user_id, scopes=None, is_internal=False, access_token=
     return token
 
 
-def _process_scopes(ctx, param, values):
-    try:
-        validate_scopes(values)
-    except ScopeDoesNotExists as error:
-        raise click.ClickException(f"Scope {error.scope} does not exist.") from error
-    return values
-
-
 @utils.command("token-create")
 @click.option("-n", "--name", required=True)
 @click.option("-u", "--user", required=True, callback=process_user, help="User ID or email.")
-@click.option("-s", "--scope", "scopes", multiple=True, callback=_process_scopes)
+@click.option("-s", "--scope", "scopes", multiple=True)
 @click.option("-i", "--internal", is_flag=True)
 @click.option("-t", "--access_token", "access_token", required=False, help="personalized access_token.")
 @with_appcontext
@@ -240,6 +234,11 @@ def token_create(name, user, scopes, internal, access_token):
     """
     if not user:
         raise click.ClickException("No user found.")
+    # validated here, as option callbacks of plugin commands run without the app context
+    try:
+        validate_scopes(scopes)
+    except ScopeDoesNotExists as error:
+        raise click.ClickException(f"Scope {error.scope} does not exist.") from error
     if access_token and (token := Token.query.filter_by(access_token=access_token).first()):
         if token.user_id != user.id:
             raise click.ClickException("The access token belongs to another user.")
