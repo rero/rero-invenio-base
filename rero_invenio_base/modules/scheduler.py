@@ -8,7 +8,10 @@ off while beat runs. Beat is started with the scheduler:
 ``celery --app invenio_app.celery beat --scheduler rero_invenio_base.modules.scheduler.DatabaseScheduler``.
 """
 
+from datetime import UTC, datetime, timedelta
+
 from celery import current_app as current_celery
+from celery.schedules import crontab
 from celery.utils.log import get_logger
 from flask import current_app
 from sqlalchemy_celery_beat import DatabaseScheduler as BaseDatabaseScheduler
@@ -22,6 +25,16 @@ logger = get_logger(__name__)
 
 class ModelEntry(BaseModelEntry):
     """Scheduler entry taken from a database row."""
+
+    def __init__(self, *args, **kwargs):
+        """Load the entry, without the crontab runs missed for longer than `beat_cron_starting_deadline` seconds.
+
+        The library ignores this setting of Celery, and starts a missed run however late it is.
+        """
+        super().__init__(*args, **kwargs)
+        deadline = self.app.conf.beat_cron_starting_deadline
+        if deadline is not None and isinstance(self.schedule, crontab):
+            self.last_run_at = max(self.last_run_at, datetime.now(UTC) - timedelta(seconds=deadline))
 
     @classmethod
     def from_entry(cls, name, Session, app=None, **entry):  # noqa: N803 - the library passes it by this name
@@ -74,6 +87,8 @@ class DatabaseScheduler(BaseDatabaseScheduler):
             app.conf["beat_engine_options"] = engine_options
         if schedule := kwargs.get("schedule") or app.conf.get("CELERY_BEAT_SCHEDULE"):
             app.conf["beat_schedule"] = schedule
+        if (deadline := app.conf.get("CELERY_BEAT_CRON_STARTING_DEADLINE")) is not None:
+            app.conf["beat_cron_starting_deadline"] = deadline
         super().__init__(*args, **kwargs)
 
     def setup_schedule(self):
@@ -175,6 +190,9 @@ class DatabaseScheduler(BaseDatabaseScheduler):
         session = self.Session()
         with session_cleanup(session):
             for model in session.query(self.Model).filter_by(**filters).all():
+                if enable and not model.enabled:
+                    # the runs missed while the task was off are not made up for
+                    model.last_run_at = datetime.now(UTC)
                 model.enabled = enable
             session.commit()
 
