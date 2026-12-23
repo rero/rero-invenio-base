@@ -7,6 +7,39 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <!-- version list -->
 
+## v2.1.0 (2026-12-23)
+
+### Bug Fixes
+
+- **cli**: Correct token scopes and exclusions
+  ([`92d43cc`](https://github.com/rero/rero-invenio-base/commit/92d43ccd8af1c44d9e845fa49556249db1406041))
+
+### Build System
+
+- **deps**: Update dependencies
+  ([`44f4082`](https://github.com/rero/rero-invenio-base/commit/44f40822624784af6f12e9e0db237f30d9c3c8c5))
+
+- **deps**: Upgrade filelock
+  ([`432859c`](https://github.com/rero/rero-invenio-base/commit/432859c799918f5a466bf58706c399537b1ff0dd))
+
+### Features
+
+- **cli**: Add a read only snapshot repository
+  ([`003b16b`](https://github.com/rero/rero-invenio-base/commit/003b16b50a9b10c80dc6aee91fc59636bc9961b0))
+
+- **cli**: Add the commands shared by the projects
+  ([`ef7857f`](https://github.com/rero/rero-invenio-base/commit/ef7857fd8ccb2109de36a42a9ecdc687b5fc8fb4))
+
+- **monitoring**: Add the shared monitoring
+  ([`0c3b2b7`](https://github.com/rero/rero-invenio-base/commit/0c3b2b7a44ceae15679183dd0a5a933587ce1e64))
+
+- **scheduler**: Add the database scheduler
+  ([`f50823c`](https://github.com/rero/rero-invenio-base/commit/f50823c984ae690c4d9ed1d4b7a1fc29f2271ef9))
+
+- **search**: Speed up index move and rebuild
+  ([`4b18c2f`](https://github.com/rero/rero-invenio-base/commit/4b18c2f6cbd1b9ee01fef14048ca53b23c8b58c3))
+
+
 ## v2.0.0 (2026-11-17)
 
 ### Bug Fixes
