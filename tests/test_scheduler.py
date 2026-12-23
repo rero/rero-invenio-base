@@ -3,10 +3,11 @@
 
 """Test the database scheduler and its command-line utilities."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from celery import current_app as current_celery
+from celery.schedules import crontab
 from click.testing import CliRunner
 from flask import current_app
 
@@ -125,6 +126,38 @@ def test_scheduler_skips_broken_task(scheduler, monkeypatch):
     scheduler.set_entry_enabled("indexer", True)
     monkeypatch.undo()
     assert scheduler.display_all() == [INDEXER_ON, MONITOR_ON]
+
+
+@pytest.fixture
+def missed_run(scheduler, monkeypatch):
+    """Name of a daily task, whose last run was two days ago and whose planned run was three hours ago."""
+    planned = datetime.now(UTC) - timedelta(hours=3)
+    daily = {"task": TASK, "schedule": crontab(minute=planned.minute, hour=planned.hour)}
+    monkeypatch.setitem(current_app.config, "CELERY_BEAT_SCHEDULE", {"daily": daily})
+    current_scheduler.setup_schedule()
+    entry = current_scheduler.get("daily")
+    entry.model.last_run_at = datetime.now(UTC) - timedelta(days=2)
+    entry.save()
+    return "daily"
+
+
+def test_scheduler_enabled_task_waits_for_its_next_run(missed_run):
+    """A task switched on again does not make up for the runs missed while it was off."""
+    # Switching on a task that is on already keeps its missed run.
+    current_scheduler.set_entry_enabled(missed_run, True)
+    assert current_scheduler.get(missed_run).is_due().is_due
+
+    current_scheduler.set_entry_enabled(missed_run, False)
+    current_scheduler.set_entry_enabled(missed_run, True)
+    assert not current_scheduler.get(missed_run).is_due().is_due
+
+
+@pytest.mark.parametrize(("hours", "is_due"), [(None, True), (4, True), (1, False)])
+def test_scheduler_skips_runs_past_the_deadline(missed_run, monkeypatch, hours, is_due):
+    """A run missed while beat was down is started within the deadline only, or always without one."""
+    deadline = hours and hours * 3600
+    monkeypatch.setitem(current_celery.conf, "beat_cron_starting_deadline", deadline)
+    assert current_scheduler.get(missed_run).is_due().is_due is is_due
 
 
 def test_scheduler_cli(scheduler):
