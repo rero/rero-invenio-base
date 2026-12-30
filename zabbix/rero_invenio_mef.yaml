@@ -105,7 +105,7 @@ zabbix_export:
           value: mef
         trigger_prototypes:
         - uuid: 7024f61c5e1342bc8d23a900c8d5a6aa
-          expression: min(/RERO Invenio MEF/mef_mef_db[{#INDEX}],60m)>0
+          expression: min(/RERO Invenio MEF/mef_mef_db[{#INDEX}],60m)>0 or max(/RERO Invenio MEF/mef_mef_db[{#INDEX}],60m)<0
           name: '{#INDEX} mef difference'
           priority: WARNING
       - uuid: 8684f87e2fb0484da3a15fabe483a564
