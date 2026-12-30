@@ -12,6 +12,9 @@ from unittest import mock
 
 import pytest
 from click.testing import CliRunner
+from flask_principal import RoleNeed
+from flask_security import AnonymousUser
+from invenio_accounts.models import Role, User
 from invenio_cache.lock import CachedMutex
 from invenio_pidstore.models import PersistentIdentifier, PIDStatus
 from invenio_search import current_search_client
@@ -264,19 +267,35 @@ def test_timestamps_cache_failure(app, monkeypatch):
 
 @pytest.fixture
 def monitoring_user(monkeypatch):
-    """Let the requests in as the monitoring role, or as a given user."""
-    user = SimpleNamespace(is_authenticated=True, allowed=True)
+    """Let the requests in as a user with the monitoring role, whose id is not its name as in our databases."""
+    # a managed role would get its name as id
+    role = Role(is_managed=False, id="3", name="monitoring")
+    user = User(active=True, roles=[role])
+    user.superuser = False
+
+    def permission(*needs):
+        # like Invenio: the roles are known by id, and the superusers are always let in
+        provides = {RoleNeed(role.id) for role in user.roles}
+        return SimpleNamespace(can=lambda: user.superuser or not provides.isdisjoint(needs))
+
     monkeypatch.setattr(views, "current_user", user)
-    monkeypatch.setattr(views, "Permission", lambda need: SimpleNamespace(can=lambda: user.allowed))
+    monkeypatch.setattr(views, "Permission", permission)
     return user
 
 
-def test_views_permission(client, monitoring_user):
-    """Anonymous requests get a 401, the users without the monitoring role a 403."""
-    monitoring_user.is_authenticated = False
+def test_views_permission(client, monitoring_user, monkeypatch):
+    """The monitoring role and the superusers are let in, the other users get a 403, anonymous requests a 401."""
+    monkeypatch.setattr(views, "search_health", dict)
+    assert client.get("/monitoring/search").status_code == 200
+
+    monitoring_user.roles = [Role(name="other")]
+    assert client.get("/monitoring/search").status_code == 403
+
+    monitoring_user.superuser = True
+    assert client.get("/monitoring/search").status_code == 200
+
+    monkeypatch.setattr(views, "current_user", AnonymousUser())
     assert client.get("/monitoring/search").status_code == 401
-    monitoring_user.is_authenticated, monitoring_user.allowed = True, False
-    assert client.get("/monitoring/search_db_counts").status_code == 403
 
 
 def test_views_counts(client, records, monitoring_user):

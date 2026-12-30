@@ -5,8 +5,7 @@
 
 from flask import Blueprint, current_app, jsonify, request, url_for
 from flask_login import current_user
-from flask_principal import RoleNeed
-from invenio_access import Permission
+from invenio_access.permissions import Permission, superuser_access
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.routing import BuildError
 
@@ -42,7 +41,9 @@ def check_permission():
     """Let only the monitoring role and the superusers in."""
     if not current_user.is_authenticated:
         return jsonify({"status": "error: Unauthorized"}), 401
-    if not Permission(RoleNeed(current_app.config["RERO_INVENIO_BASE_MONITORING_ROLE"])).can():
+    # not a `RoleNeed`: it holds the role id, which is not the role name in our databases
+    has_role = current_user.has_role(current_app.config["RERO_INVENIO_BASE_MONITORING_ROLE"])
+    if not has_role and not Permission(superuser_access).can():
         return jsonify({"status": "error: Forbidden"}), 403
     return None
 
