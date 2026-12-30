@@ -7,6 +7,28 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <!-- version list -->
 
+## v2.1.1 (2026-12-30)
+
+### Bug Fixes
+
+- **monitoring**: Check the role by its name
+  ([`a2e036c`](https://github.com/rero/rero-invenio-base/commit/a2e036c74a3b9c083d52746440f06adca3fe24f8))
+
+- **scheduler**: Skip late runs while beat is up
+  ([`9cb9c67`](https://github.com/rero/rero-invenio-base/commit/9cb9c67291ab57155c633868462fb73c05924e18))
+
+- **scheduler**: Skip the runs missed in a pause
+  ([`f7c7fef`](https://github.com/rero/rero-invenio-base/commit/f7c7fef01a1a9a8fa3a69c78991d2f5e585db9a7))
+
+- **scheduler**: Support Celery before 5.3
+  ([`f372c55`](https://github.com/rero/rero-invenio-base/commit/f372c553d1aa97652e56423ca81db9b7e248e0d9))
+
+### Build System
+
+- **deps**: Ignore the unpatched bleach CVE
+  ([`295ec9b`](https://github.com/rero/rero-invenio-base/commit/295ec9b20afd090de8d4f7779e044c0a0992f725))
+
+
 ## v2.1.0 (2026-12-23)
 
 ### Bug Fixes
