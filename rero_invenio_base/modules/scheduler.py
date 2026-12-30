@@ -9,9 +9,10 @@ off while beat runs. Beat is started with the scheduler:
 """
 
 from datetime import UTC, datetime, timedelta
+from heapq import heapreplace
 
 from celery import current_app as current_celery
-from celery.schedules import crontab
+from celery.schedules import crontab, schedstate
 from celery.utils.log import get_logger
 from flask import current_app
 from sqlalchemy_celery_beat import DatabaseScheduler as BaseDatabaseScheduler
@@ -26,15 +27,17 @@ logger = get_logger(__name__)
 class ModelEntry(BaseModelEntry):
     """Scheduler entry taken from a database row."""
 
-    def __init__(self, *args, **kwargs):
-        """Load the entry, without the crontab runs missed for longer than `beat_cron_starting_deadline` seconds.
+    def is_due(self):
+        """Tell if the task is due, without the crontab runs missed for longer than `beat_cron_starting_deadline`.
 
-        The library ignores this setting of Celery, and starts a missed run however late it is.
+        The library ignores this setting of Celery, in seconds, and starts a missed run however late it is.
+
+        :returns: the due state, and the seconds until the next check.
         """
-        super().__init__(*args, **kwargs)
         deadline = self.app.conf.beat_cron_starting_deadline
         if deadline is not None and isinstance(self.schedule, crontab):
             self.last_run_at = max(self.last_run_at, datetime.now(UTC) - timedelta(seconds=deadline))
+        return super().is_due()
 
     @classmethod
     def from_entry(cls, name, Session, app=None, **entry):  # noqa: N803 - the library passes it by this name
@@ -90,6 +93,22 @@ class DatabaseScheduler(BaseDatabaseScheduler):
         if (deadline := app.conf.get("CELERY_BEAT_CRON_STARTING_DEADLINE")) is not None:
             app.conf["beat_cron_starting_deadline"] = deadline
         super().__init__(*args, **kwargs)
+
+    def is_due(self, entry):
+        """Tell if the task at the front of the queue is due, and move it to its next run if it is not.
+
+        Beat only looks at the front of the queue: a task whose run is skipped would block the others until its next one.
+
+        :param entry: entry at the front of the queue.
+        :returns: the due state, and the seconds until the next check.
+        """
+        state = super().is_due(entry)
+        if not state.is_due:
+            front = self._heap[0]
+            heapreplace(self._heap, front._replace(time=self._when(entry, state.next)))
+            if self._heap[0].entry is not entry:
+                return schedstate(False, 0)
+        return state
 
     def setup_schedule(self):
         """Store the tasks of the configuration, and remove the stored tasks it no longer has.
