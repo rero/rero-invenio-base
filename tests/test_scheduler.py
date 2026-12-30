@@ -4,6 +4,7 @@
 """Test the database scheduler and its command-line utilities."""
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from celery import current_app as current_celery
@@ -150,6 +151,29 @@ def test_scheduler_enabled_task_waits_for_its_next_run(missed_run):
     current_scheduler.set_entry_enabled(missed_run, False)
     current_scheduler.set_entry_enabled(missed_run, True)
     assert not current_scheduler.get(missed_run).is_due().is_due
+
+
+def test_scheduler_enabled_interval_task_waits_a_full_interval(scheduler):
+    """An overdue interval task switched on again is due one interval later."""
+    entry = scheduler.get("monitor")
+    entry.model.last_run_at = datetime.now(UTC) - timedelta(hours=1)
+    entry.save()
+    assert scheduler.get("monitor").is_due().is_due
+
+    scheduler.set_entry_enabled("monitor", False)
+    scheduler.set_entry_enabled("monitor", True)
+    entry = scheduler.get("monitor")
+    assert not entry.is_due().is_due
+    for seconds, is_due in ((50, False), (20, True)):
+        entry.last_run_at -= timedelta(seconds=seconds)
+        assert entry.is_due().is_due is is_due
+
+
+def test_scheduler_without_deadline_setting(missed_run):
+    """The tasks are scheduled with a Celery before 5.3, which does not know the deadline."""
+    entry = current_scheduler.get(missed_run)
+    entry.app = SimpleNamespace(conf={})
+    assert entry.is_due().is_due
 
 
 @pytest.mark.parametrize(("hours", "is_due"), [(None, True), (4, True), (1, False)])
