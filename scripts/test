@@ -79,6 +79,9 @@ info_msg "Check vulnerabilities:"
 # pytest 8.4.2   PYSEC-2026-1845 (/tmp/pytest-of-{user}), fixed in 9.0.3
 # blocked: every pytest-invenio release, 4.0.3 included, pins pytest<9
 add_exceptions "PYSEC-2026-1845"
+# bleach 6.4.0   GHSA-g75f-g53v-794x (`linkify` with `parse_email`), no fixed release
+# not affected: we and our dependencies only call `bleach.clean`
+add_exceptions "GHSA-g75f-g53v-794x"
 pip-audit ${pip_audit_exceptions}
 
 info_msg "Test formatting:"
