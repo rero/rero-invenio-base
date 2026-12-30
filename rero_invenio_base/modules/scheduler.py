@@ -34,7 +34,7 @@ class ModelEntry(BaseModelEntry):
 
         :returns: the due state, and the seconds until the next check.
         """
-        deadline = self.app.conf.beat_cron_starting_deadline
+        deadline = self.app.conf.get("beat_cron_starting_deadline")
         if deadline is not None and isinstance(self.schedule, crontab):
             self.last_run_at = max(self.last_run_at, datetime.now(UTC) - timedelta(seconds=deadline))
         return super().is_due()
