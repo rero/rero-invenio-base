@@ -131,7 +131,7 @@ def test_scheduler_skips_broken_task(scheduler, monkeypatch):
 @pytest.fixture
 def missed_run(scheduler, monkeypatch):
     """Name of a daily task, whose last run was two days ago and whose planned run was three hours ago."""
-    planned = datetime.now(UTC) - timedelta(hours=3)
+    planned = datetime.now(current_celery.timezone) - timedelta(hours=3)
     daily = {"task": TASK, "schedule": crontab(minute=planned.minute, hour=planned.hour)}
     monkeypatch.setitem(current_app.config, "CELERY_BEAT_SCHEDULE", {"daily": daily})
     current_scheduler.setup_schedule()
@@ -155,9 +155,31 @@ def test_scheduler_enabled_task_waits_for_its_next_run(missed_run):
 @pytest.mark.parametrize(("hours", "is_due"), [(None, True), (4, True), (1, False)])
 def test_scheduler_skips_runs_past_the_deadline(missed_run, monkeypatch, hours, is_due):
     """A run missed while beat was down is started within the deadline only, or always without one."""
+    # Loaded without a deadline, as before a pause of beat: the entry is not loaded again after it.
+    entry = current_scheduler.get(missed_run)
     deadline = hours and hours * 3600
     monkeypatch.setitem(current_celery.conf, "beat_cron_starting_deadline", deadline)
-    assert current_scheduler.get(missed_run).is_due().is_due is is_due
+    assert entry.is_due().is_due is is_due
+
+
+def test_scheduler_skipped_run_does_not_block_the_others(missed_run, monkeypatch):
+    """A task whose run is skipped leaves the front of the queue, the only place where beat looks for a due task."""
+    monitor = {"task": TASK, "schedule": timedelta(minutes=1)}
+    monkeypatch.setitem(current_app.config["CELERY_BEAT_SCHEDULE"], "monitor", monitor)
+    current_scheduler.setup_schedule()
+    scheduler = current_scheduler._get_current_object()
+    # no connection to the message queue
+    monkeypatch.setitem(scheduler.__dict__, "producer", None)
+    sent = []
+    monkeypatch.setattr(scheduler, "apply_entry", lambda entry, **kwargs: sent.append(entry.name))
+    scheduler.old_schedulers = scheduler.schedule
+    scheduler.populate_heap()
+    assert scheduler._heap[0].entry.name == missed_run
+
+    monkeypatch.setitem(current_celery.conf, "beat_cron_starting_deadline", 3600)
+    assert scheduler.tick() == 0
+    assert scheduler._heap[0].entry.name == "monitor"
+    assert sent == []
 
 
 def test_scheduler_cli(scheduler):
